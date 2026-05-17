@@ -1,3 +1,6 @@
+export * from './emotional-timeline';
+export * from './share';
+
 export type EmotionType =
   | 'joy'
   | 'melancholy'
