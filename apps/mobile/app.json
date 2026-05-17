@@ -1,0 +1,81 @@
+{
+  "expo": {
+    "name": "Memory Cinema",
+    "slug": "memory-cinema",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.memorycinema.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Memory Cinema uses your camera to capture memories.",
+        "NSMicrophoneUsageDescription": "Memory Cinema records audio for voice memories.",
+        "NSPhotoLibraryUsageDescription": "Memory Cinema accesses your photo library to create memories.",
+        "NSPhotoLibraryAddUsageDescription": "Memory Cinema saves rendered videos to your photo library."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      },
+      "package": "com.memorycinema.app",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "VIBRATE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Memory Cinema uses your camera to capture memories."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Memory Cinema accesses your photos to create memories.",
+          "cameraPermission": "Memory Cinema uses your camera to capture new memories."
+        }
+      ],
+      "expo-av",
+      "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#ffffff",
+          "sounds": []
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "scheme": "memory-cinema",
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "memory-cinema-app"
+      }
+    }
+  }
+}
