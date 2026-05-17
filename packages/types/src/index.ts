@@ -160,3 +160,5 @@ export interface ShareLink {
   expiresAt: string | null;
   createdAt: string;
 }
+
+export * from './future-memory'
