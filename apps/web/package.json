@@ -10,12 +10,14 @@
     "clean": "rm -rf .next dist"
   },
   "dependencies": {
+    "@memory-cinema/database": "workspace:*",
     "@memory-cinema/types": "workspace:*",
     "@memory-cinema/ui": "workspace:*",
-    "@memory-cinema/database": "workspace:*",
+    "@t3-oss/env-nextjs": "^0.13.11",
     "next": "15.3.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@memory-cinema/config": "workspace:*",
