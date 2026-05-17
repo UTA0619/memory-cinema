@@ -1,0 +1,20 @@
+# MemoryCinema — Code Owners
+# Format: pattern  @owner1 @owner2
+
+# Root — all changes require core team review
+*                         @UTA0619
+
+# AI engine — specialist review required
+packages/ai-engine/       @UTA0619
+services/render-worker/   @UTA0619
+
+# Database — DBA review required
+packages/database/        @UTA0619
+
+# Security-sensitive
+apps/web/app/api/auth/    @UTA0619
+apps/web/app/api/stripe/  @UTA0619
+packages/storage/         @UTA0619
+
+# CI/CD — infra review required
+.github/                  @UTA0619

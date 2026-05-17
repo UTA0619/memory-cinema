@@ -1,0 +1,45 @@
+name: Epic
+description: Track a major feature area
+labels: ["type: epic"]
+body:
+  - type: markdown
+    attributes:
+      value: "## Epic Tracking Issue"
+  - type: input
+    id: epic-id
+    attributes:
+      label: Epic ID
+      placeholder: EPIC-XXX
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What does this epic accomplish and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: success-metrics
+    attributes:
+      label: Success Metrics
+      placeholder: |
+        - Metric 1
+        - Metric 2
+    validations:
+      required: true
+  - type: textarea
+    id: child-issues
+    attributes:
+      label: Child Issues
+      description: List all issues in this epic (check off as completed)
+      placeholder: |
+        - [ ] #1 — Issue title
+        - [ ] #2 — Issue title
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Target Milestone
+      options: [M1 Foundation, M2 AI Engine Alpha, M3 Rendering Beta, M4 Subscriptions, M5 Mobile MVP, M6 Growth, M7 App Store Launch]
+    validations:
+      required: true

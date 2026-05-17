@@ -1,0 +1,61 @@
+name: Feature
+description: New feature or enhancement
+labels: ["type: feature", "status: needs-spec"]
+body:
+  - type: markdown
+    attributes:
+      value: "## Feature Request"
+  - type: input
+    id: epic
+    attributes:
+      label: Epic
+      description: Which epic does this belong to? (e.g. EPIC-001)
+      placeholder: EPIC-XXX
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What is this feature and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: user-story
+    attributes:
+      label: User Story
+      description: As a [user], I want to [action] so that [outcome]
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: How do we know this is done?
+      placeholder: |
+        - [ ] Criterion 1
+        - [ ] Criterion 2
+    validations:
+      required: true
+  - type: textarea
+    id: implementation-notes
+    attributes:
+      label: Implementation Notes
+      description: Technical approach, relevant files, patterns to follow
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Issues that must be completed before this one
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options: [P0 — Launch blocker, P1 — High, P2 — Medium, P3 — Low]
+    validations:
+      required: true
+  - type: dropdown
+    id: complexity
+    attributes:
+      label: Complexity
+      options: [XS, S, M, L, XL]
+    validations:
+      required: true
