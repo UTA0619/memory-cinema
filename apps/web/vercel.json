@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/deliver-gifts",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/anniversary-shares",
+      "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/aggregate-emotions",
+      "schedule": "0 1 * * *"
+    }
+  ]
+}
