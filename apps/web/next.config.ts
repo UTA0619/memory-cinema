@@ -1,5 +1,8 @@
 import type { NextConfig } from 'next'
 
+// Validate env at build time (import triggers Zod validation)
+import './src/env'
+
 const config: NextConfig = {
   images: {
     remotePatterns: [
@@ -18,7 +21,6 @@ const config: NextConfig = {
     ],
   },
   experimental: {
-    // Turborepo-aware caching
     turbo: {},
   },
 }
