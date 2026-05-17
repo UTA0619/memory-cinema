@@ -1,0 +1,16 @@
+/** @type {import("prettier").Config} */
+module.exports = {
+  semi: false,
+  singleQuote: true,
+  trailingComma: 'all',
+  printWidth: 100,
+  tabWidth: 2,
+  useTabs: false,
+  plugins: ['prettier-plugin-tailwindcss'],
+  overrides: [
+    {
+      files: '*.json',
+      options: { trailingComma: 'none' },
+    },
+  ],
+}
