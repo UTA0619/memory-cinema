@@ -1,141 +1,161 @@
 /* eslint-disable */
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
+import { createClient } from '@supabase/supabase-js'
 import * as Sentry from '@sentry/nextjs'
-import { CreateRenderJobSchema } from '@memory-cinema/ai-engine/render'
 
-export const maxDuration = 30
-
-export async function POST(request: NextRequest) {
-  const cookieStore = await cookies()
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: (cs) => {
-          for (const { name, value, options } of cs) cookieStore.set(name, value, options)
-        },
-      },
-    },
-  )
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-  if (authError ?? !user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
-  }
-
-  const parsed = CreateRenderJobSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Validation failed', details: parsed.error.flatten() },
-      { status: 422 },
-    )
-  }
-
-  // Verify the memory belongs to the requesting user
-  const { data: memory, error: memErr } = await supabase
-    .from('memories')
-    .select('id, status')
-    .eq('id', parsed.data.memoryId)
-    .eq('user_id', user.id)
-    .single()
-
-  if (memErr ?? !memory) {
-    return NextResponse.json({ error: 'Memory not found' }, { status: 404 })
-  }
-
-  // Create the render job record
-  const { data: job, error: jobErr } = await supabase
-    .from('render_jobs')
-    .insert({
-      user_id: user.id,
-      memory_id: parsed.data.memoryId,
-      format: parsed.data.format,
-      style: parsed.data.style,
-      aspect_ratio: parsed.data.aspectRatio,
-      status: 'queued',
-      progress: 0,
-      current_step: 'queued',
-    })
-    .select('id, status, progress, created_at')
-    .single()
-
-  if (jobErr ?? !job) {
-    Sentry.captureException(jobErr, { user: { id: user.id } })
-    return NextResponse.json({ error: 'Failed to create render job' }, { status: 500 })
-  }
-
-  // Trigger the render pipeline via Supabase Edge Function (fire-and-forget)
-  void fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/start-render`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ jobId: job.id, previewFirst: parsed.data.previewFirst }),
-  }).catch((err: unknown) => Sentry.captureException(err))
-
-  return NextResponse.json(job, { status: 201 })
+function supabase() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
 }
 
+// ------------------------------------------------------------------
+// GET /api/render
+// List render jobs for the authenticated user
+// Query params: limit (default 20, max 100), cursor (id for pagination),
+//               status (filter by status)
+// ------------------------------------------------------------------
+
 export async function GET(request: NextRequest) {
-  const cookieStore = await cookies()
+  const sp = await Promise.resolve(new URL(request.url).searchParams)
+  const limit = Math.min(Number(sp.get('limit') ?? '20'), 100)
+  const cursor = sp.get('cursor')
+  const status = sp.get('status')
+  const memoryId = sp.get('memory_id')
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll: () => cookieStore.getAll(),
-        setAll: (cs) => {
-          for (const { name, value, options } of cs) cookieStore.set(name, value, options)
-        },
-      },
-    },
-  )
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-  if (authError ?? !user) {
+  // Auth: validate JWT from Authorization header
+  const authHeader = request.headers.get('authorization')
+  if (!authHeader?.startsWith('Bearer ')) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const { searchParams } = new URL(request.url)
-  const memoryId = searchParams.get('memoryId')
-  const limit = Math.min(Number(searchParams.get('limit') ?? '20'), 100)
-
-  let query = supabase
-    .from('render_jobs')
-    .select(
-      'id, memory_id, format, style, status, progress, current_step, output_url, preview_url, created_at, updated_at',
-    )
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(limit)
-
-  if (memoryId) query = query.eq('memory_id', memoryId)
-
-  const { data, error } = await query
-  if (error) {
-    Sentry.captureException(new Error(error.message), { user: { id: user.id } })
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  const db = supabase()
+  const {
+    data: { user },
+    error: authError,
+  } = await db.auth.getUser(authHeader.replace('Bearer ', ''))
+  if (authError || !user) {
+    return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
   }
 
-  return NextResponse.json({ jobs: data })
+  try {
+    let query = db
+      .from('render_jobs')
+      .select(
+        'id, memory_id, format, style, aspect_ratio, status, progress, current_step, output_url, preview_url, thumbnail_url, created_at, updated_at',
+      )
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+
+    if (cursor) query = query.lt('created_at', cursor)
+    if (status) query = query.eq('status', status)
+    if (memoryId) query = query.eq('memory_id', memoryId)
+
+    const { data, error } = await query
+
+    if (error) throw error
+
+    const nextCursor = data && data.length === limit ? data[data.length - 1].created_at : null
+    return NextResponse.json({ jobs: data ?? [], nextCursor })
+  } catch (err) {
+    Sentry.captureException(err)
+    return NextResponse.json({ error: 'Failed to list render jobs' }, { status: 500 })
+  }
+}
+
+// ------------------------------------------------------------------
+// POST /api/render
+// Create a new render job and enqueue the workflow
+// ------------------------------------------------------------------
+
+interface CreateRenderJobBody {
+  memoryId: string
+  format?: 'trailer' | 'documentary'
+  style?: string
+  aspectRatio?: '16:9' | '9:16' | '1:1'
+}
+
+export async function POST(request: NextRequest) {
+  const authHeader = request.headers.get('authorization')
+  if (!authHeader?.startsWith('Bearer ')) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const db = supabase()
+  const {
+    data: { user },
+    error: authError,
+  } = await db.auth.getUser(authHeader.replace('Bearer ', ''))
+  if (authError || !user) {
+    return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
+  }
+
+  let body: CreateRenderJobBody
+  try {
+    body = (await request.json()) as CreateRenderJobBody
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  }
+
+  const { memoryId, format = 'trailer', style = 'vintage', aspectRatio = '16:9' } = body
+
+  if (!memoryId || typeof memoryId !== 'string') {
+    return NextResponse.json({ error: 'memoryId is required' }, { status: 400 })
+  }
+
+  const validFormats = ['trailer', 'documentary']
+  if (!validFormats.includes(format)) {
+    return NextResponse.json(
+      { error: `format must be one of: ${validFormats.join(', ')}` },
+      { status: 400 },
+    )
+  }
+
+  const validAspectRatios = ['16:9', '9:16', '1:1']
+  if (!validAspectRatios.includes(aspectRatio)) {
+    return NextResponse.json(
+      { error: `aspectRatio must be one of: ${validAspectRatios.join(', ')}` },
+      { status: 400 },
+    )
+  }
+
+  try {
+    // Insert job row
+    const { data: job, error: insertError } = await db
+      .from('render_jobs')
+      .insert({
+        user_id: user.id,
+        memory_id: memoryId,
+        format,
+        style,
+        aspect_ratio: aspectRatio,
+        status: 'pending',
+        progress: 0,
+        current_step: 'Queued',
+      })
+      .select('id')
+      .single()
+
+    if (insertError || !job) throw insertError ?? new Error('Insert returned no job')
+
+    // Enqueue the workflow
+    const { start } = await import('workflow/api')
+    const { renderWorkflow } = await import('../../../workflows/render')
+    const run = await start(renderWorkflow, [job.id])
+
+    // Patch the job row with the workflow runId
+    await db
+      .from('render_jobs')
+      .update({
+        workflow_run_id: run.runId,
+        status: 'processing',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', job.id)
+
+    return NextResponse.json({ jobId: job.id, runId: run.runId }, { status: 202 })
+  } catch (err) {
+    Sentry.captureException(err)
+    const message = err instanceof Error ? err.message : 'Failed to create render job'
+    return NextResponse.json({ error: message }, { status: 500 })
+  }
 }
