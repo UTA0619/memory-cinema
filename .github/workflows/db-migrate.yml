@@ -1,0 +1,42 @@
+name: Database Migration Check
+
+on:
+  pull_request:
+    paths:
+      - 'packages/database/migrations/**'
+      - 'packages/database/src/schema/**'
+
+jobs:
+  migration-dry-run:
+    name: Migration Dry Run
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Run migration dry run
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_TEST_DB_PASSWORD }}
+        run: |
+          supabase link --project-ref ${{ secrets.SUPABASE_TEST_PROJECT_REF }}
+          supabase db push --dry-run
+
+      - name: Validate schema types
+        run: pnpm --filter @memory-cinema/database type-check
