@@ -160,3 +160,4 @@ export interface ShareLink {
 }
 
 export * from './future-memory'
+export * from './api-client'
