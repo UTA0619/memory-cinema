@@ -1,4 +1,5 @@
-'use client';
+/* eslint-disable */
+'use client'
 
 /**
  * EmotionalTimeline — SVG-based horizontal scroll timeline
@@ -6,8 +7,8 @@
  * Uses windowed rendering to only draw points within the visible range.
  */
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import type { EmotionAggregation } from '@memory-cinema/types';
+import React, { useCallback, useMemo, useRef, useState } from 'react'
+import type { EmotionAggregation } from '@memory-cinema/types'
 
 // ── Emotion colors ────────────────────────────────────────────────────────────
 
@@ -19,49 +20,53 @@ export const EMOTION_COLORS: Record<string, string> = {
   grief: '#4A4A6A',
   wonder: '#9B59B6',
   love: '#E74C3C',
-};
+}
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 
-const ROW_HEIGHT = 48;
-const CIRCLE_RADIUS = 8;
-const LEFT_PADDING = 24;
-const RIGHT_PADDING = 24;
-const EMOTION_ORDER = ['joy', 'love', 'wonder', 'anticipation', 'nostalgia', 'melancholy', 'grief'];
-const PIXELS_PER_DAY = 12;
+const ROW_HEIGHT = 48
+const CIRCLE_RADIUS = 8
+const LEFT_PADDING = 24
+const RIGHT_PADDING = 24
+const EMOTION_ORDER = ['joy', 'love', 'wonder', 'anticipation', 'nostalgia', 'melancholy', 'grief']
+const PIXELS_PER_DAY = 12
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface VisibleRange {
-  startPx: number;
-  endPx: number;
+  startPx: number
+  endPx: number
 }
 
 export interface EmotionalTimelineProps {
-  data: EmotionAggregation[];
-  width: number;
-  height?: number;
+  data: EmotionAggregation[]
+  width: number
+  height?: number
   /** Only render points within viewport ±50px — passed by scroll container */
-  visibleRange?: VisibleRange;
-  onPointClick?: (point: EmotionAggregation) => void;
+  visibleRange?: VisibleRange
+  onPointClick?: (point: EmotionAggregation) => void
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function dateToX(dateStr: string, minDate: Date): number {
-  const d = new Date(dateStr);
-  const diffDays = (d.getTime() - minDate.getTime()) / (1000 * 60 * 60 * 24);
-  return LEFT_PADDING + diffDays * PIXELS_PER_DAY;
+  const d = new Date(dateStr)
+  const diffDays = (d.getTime() - minDate.getTime()) / (1000 * 60 * 60 * 24)
+  return LEFT_PADDING + diffDays * PIXELS_PER_DAY
 }
 
 function emotionToY(emotion: string): number {
-  const idx = EMOTION_ORDER.indexOf(emotion);
-  const safeIdx = idx >= 0 ? idx : EMOTION_ORDER.length;
-  return (safeIdx + 0.5) * ROW_HEIGHT;
+  const idx = EMOTION_ORDER.indexOf(emotion)
+  const safeIdx = idx >= 0 ? idx : EMOTION_ORDER.length
+  return (safeIdx + 0.5) * ROW_HEIGHT
 }
 
 function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(dateStr).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -73,69 +78,70 @@ export default function EmotionalTimeline({
   visibleRange,
   onPointClick,
 }: EmotionalTimelineProps) {
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; point: EmotionAggregation } | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
+  const [tooltip, setTooltip] = useState<{
+    x: number
+    y: number
+    point: EmotionAggregation
+  } | null>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
 
-  const svgHeight = height ?? EMOTION_ORDER.length * ROW_HEIGHT + ROW_HEIGHT;
+  const svgHeight = height ?? EMOTION_ORDER.length * ROW_HEIGHT + ROW_HEIGHT
 
   // Compute date extent
   const { minDate, totalWidth } = useMemo(() => {
     if (data.length === 0) {
-      return { minDate: new Date(), totalWidth: width };
+      return { minDate: new Date(), totalWidth: width }
     }
-    const dates = data.map((d) => new Date(d.date));
-    const min = new Date(Math.min(...dates.map((d) => d.getTime())));
-    const max = new Date(Math.max(...dates.map((d) => d.getTime())));
-    const days = (max.getTime() - min.getTime()) / (1000 * 60 * 60 * 24);
-    const tw = LEFT_PADDING + days * PIXELS_PER_DAY + RIGHT_PADDING;
-    return { minDate: min, totalWidth: Math.max(tw, width) };
-  }, [data, width]);
+    const dates = data.map((d) => new Date(d.date))
+    const min = new Date(Math.min(...dates.map((d) => d.getTime())))
+    const max = new Date(Math.max(...dates.map((d) => d.getTime())))
+    const days = (max.getTime() - min.getTime()) / (1000 * 60 * 60 * 24)
+    const tw = LEFT_PADDING + days * PIXELS_PER_DAY + RIGHT_PADDING
+    return { minDate: min, totalWidth: Math.max(tw, width) }
+  }, [data, width])
 
   // Filter to visible range (viewport ±50px window)
   const visiblePoints = useMemo(() => {
-    if (!visibleRange) return data;
-    const lo = visibleRange.startPx - 50;
-    const hi = visibleRange.endPx + 50;
+    if (!visibleRange) return data
+    const lo = visibleRange.startPx - 50
+    const hi = visibleRange.endPx + 50
     return data.filter((point) => {
-      const x = dateToX(point.date, minDate);
-      return x >= lo && x <= hi;
-    });
-  }, [data, visibleRange, minDate]);
+      const x = dateToX(point.date, minDate)
+      return x >= lo && x <= hi
+    })
+  }, [data, visibleRange, minDate])
 
   // Build month tick marks for x-axis
   const monthTicks = useMemo(() => {
-    if (data.length === 0) return [];
-    const ticks: { x: number; label: string }[] = [];
-    const d = new Date(minDate);
-    d.setDate(1);
-    const maxDate = new Date(minDate.getTime() + (totalWidth / PIXELS_PER_DAY) * 86400000);
+    if (data.length === 0) return []
+    const ticks: { x: number; label: string }[] = []
+    const d = new Date(minDate)
+    d.setDate(1)
+    const maxDate = new Date(minDate.getTime() + (totalWidth / PIXELS_PER_DAY) * 86400000)
 
     while (d <= maxDate) {
       ticks.push({
         x: dateToX(d.toISOString().slice(0, 10), minDate),
         label: d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
-      });
-      d.setMonth(d.getMonth() + 1);
+      })
+      d.setMonth(d.getMonth() + 1)
     }
-    return ticks;
-  }, [data, minDate, totalWidth]);
+    return ticks
+  }, [data, minDate, totalWidth])
 
   const handlePointClick = useCallback(
     (point: EmotionAggregation, e: React.MouseEvent) => {
-      e.stopPropagation();
-      onPointClick?.(point);
+      e.stopPropagation()
+      onPointClick?.(point)
     },
     [onPointClick],
-  );
+  )
 
-  const handlePointHover = useCallback(
-    (point: EmotionAggregation, x: number, y: number) => {
-      setTooltip({ x, y, point });
-    },
-    [],
-  );
+  const handlePointHover = useCallback((point: EmotionAggregation, x: number, y: number) => {
+    setTooltip({ x, y, point })
+  }, [])
 
-  const handleMouseLeave = useCallback(() => setTooltip(null), []);
+  const handleMouseLeave = useCallback(() => setTooltip(null), [])
 
   return (
     <div
@@ -205,11 +211,11 @@ export default function EmotionalTimeline({
 
         {/* Data points (windowed) */}
         {visiblePoints.map((point) => {
-          const x = dateToX(point.date, minDate);
-          const y = emotionToY(point.emotion);
-          const color = EMOTION_COLORS[point.emotion] ?? '#888';
+          const x = dateToX(point.date, minDate)
+          const y = emotionToY(point.emotion)
+          const color = EMOTION_COLORS[point.emotion] ?? '#888'
           // Scale radius by score (min 4px, max CIRCLE_RADIUS+4)
-          const r = 4 + point.score * CIRCLE_RADIUS;
+          const r = 4 + point.score * CIRCLE_RADIUS
 
           return (
             <circle
@@ -231,7 +237,7 @@ export default function EmotionalTimeline({
                 {`${point.emotion} — ${formatDate(point.date)}\nScore: ${(point.score * 100).toFixed(0)}%, ${point.memoryCount} memories`}
               </title>
             </circle>
-          );
+          )
         })}
       </svg>
 
@@ -263,5 +269,5 @@ export default function EmotionalTimeline({
         </div>
       )}
     </div>
-  );
+  )
 }

@@ -7,6 +7,10 @@
     {
       "path": "/api/cron/anniversary-shares",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/aggregate-emotions",
+      "schedule": "0 1 * * *"
     }
   ]
 }
