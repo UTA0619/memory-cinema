@@ -19,7 +19,9 @@
         "NSCameraUsageDescription": "Memory Cinema uses your camera to capture memories.",
         "NSMicrophoneUsageDescription": "Memory Cinema records audio for voice memories.",
         "NSPhotoLibraryUsageDescription": "Memory Cinema accesses your photo library to create memories.",
-        "NSPhotoLibraryAddUsageDescription": "Memory Cinema saves rendered videos to your photo library."
+        "NSPhotoLibraryAddUsageDescription": "Memory Cinema saves rendered videos to your photo library.",
+        "NSUserTrackingUsageDescription": "Memory Cinema uses tracking to personalize your experience and measure the effectiveness of our ads.",
+        "NSUserNotificationsUsageDescription": "Memory Cinema sends you reminders for future memory capsules and render completions."
       }
     },
     "android": {

@@ -41,6 +41,49 @@
   }
 }
 
+/* Dark mode overrides — toggled via .dark class on <html> */
+.dark {
+  --background: 240 10% 4%;
+  --foreground: 45 30% 94%;
+  --card: 220 15% 8%;
+  --card-foreground: 45 30% 94%;
+  --border: 220 15% 18%;
+  --input: 220 15% 18%;
+  --ring: 43 60% 55%;
+  --muted: 220 15% 12%;
+  --muted-foreground: 220 10% 55%;
+  --primary: 43 60% 55%;
+  --primary-foreground: 240 10% 4%;
+  --secondary: 220 15% 14%;
+  --secondary-foreground: 45 30% 94%;
+  --destructive: 0 62% 50%;
+  --destructive-foreground: 45 30% 94%;
+  --accent: 220 15% 14%;
+  --accent-foreground: 45 30% 94%;
+}
+
+/* Light mode overrides */
+[data-theme='light'],
+:root.light {
+  --background: 0 0% 100%;
+  --foreground: 240 10% 4%;
+  --card: 0 0% 98%;
+  --card-foreground: 240 10% 4%;
+  --border: 220 15% 85%;
+  --input: 220 15% 85%;
+  --ring: 43 60% 45%;
+  --muted: 220 10% 96%;
+  --muted-foreground: 220 10% 40%;
+  --primary: 43 60% 45%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 10% 92%;
+  --secondary-foreground: 240 10% 4%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --accent: 220 10% 92%;
+  --accent-foreground: 240 10% 4%;
+}
+
 @layer utilities {
   .font-display {
     font-family: var(--font-playfair), Georgia, serif;
