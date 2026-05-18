@@ -1,8 +1,12 @@
 {
   "crons": [
     {
-      "path": "/api/cron/anniversary-capsules",
-      "schedule": "0 6 * * *"
+      "path": "/api/cron/deliver-gifts",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/anniversary-shares",
+      "schedule": "0 23 * * *"
     }
   ]
 }
