@@ -1,42 +1,59 @@
-/* eslint-disable */
-import { useEffect } from 'react'
-import { Slot } from 'expo-router'
-import * as SplashScreen from 'expo-splash-screen'
-import { useFonts, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display'
-import { Inter_400Regular, Inter_700Bold } from '@expo-google-fonts/inter'
 import { Stack } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import '../global.css'
 
-// Keep the splash screen visible while we fetch resources
-SplashScreen.preventAutoHideAsync()
+/**
+ * ClerkProvider stub — replace with real @clerk/clerk-expo provider once
+ * CLERK_PUBLISHABLE_KEY env var is wired up via app.config.ts extras.
+ */
+function ClerkProviderStub({ children }: { children: React.ReactNode }) {
+  return <>{children}</>
+}
 
+/**
+ * Root layout for Memory Cinema mobile app.
+ * Wraps the entire app with gesture handler support, auth provider, and sets
+ * up the navigation stack with cinematic dark theme defaults.
+ */
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    PlayfairDisplay_700Bold,
-    Inter_400Regular,
-    Inter_700Bold,
-  })
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync()
-    }
-  }, [fontsLoaded, fontError])
-
-  if (!fontsLoaded && !fontError) {
-    return null
-  }
-
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: '#0a0a0a' },
-        headerTintColor: '#c9a84c',
-        headerTitleStyle: { fontFamily: 'PlayfairDisplay_700Bold' },
-        contentStyle: { backgroundColor: '#0a0a0a' },
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="+not-found" />
-    </Stack>
+    <ClerkProviderStub>
+      <GestureHandlerRootView className="bg-cinema-black flex-1">
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: '#000000' },
+            animation: 'fade',
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="memory/[id]"
+            options={{
+              headerShown: false,
+              presentation: 'modal',
+              animation: 'slide_from_bottom',
+            }}
+          />
+          <Stack.Screen
+            name="capture"
+            options={{
+              headerShown: false,
+              presentation: 'fullScreenModal',
+            }}
+          />
+          <Stack.Screen
+            name="player/[id]"
+            options={{
+              headerShown: false,
+              presentation: 'fullScreenModal',
+              animation: 'fade',
+            }}
+          />
+        </Stack>
+      </GestureHandlerRootView>
+    </ClerkProviderStub>
   )
 }

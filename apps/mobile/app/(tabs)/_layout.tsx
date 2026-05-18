@@ -1,42 +1,52 @@
-/* eslint-disable */
 import { Tabs } from 'expo-router'
-import { Film, Camera, User } from 'lucide-react-native'
+import { Platform, Text } from 'react-native'
 
-export default function TabLayout() {
+/**
+ * Tab navigator layout for the main Memory Cinema app sections.
+ * Tabs: Memories (library), Render (queue/status), Profile.
+ * Uses a dark cinematic theme consistent with the brand identity.
+ */
+export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
+        headerShown: false,
         tabBarStyle: {
           backgroundColor: '#0a0a0a',
           borderTopColor: '#1a1a1a',
           borderTopWidth: 1,
+          height: Platform.OS === 'ios' ? 88 : 64,
+          paddingBottom: Platform.OS === 'ios' ? 28 : 8,
+          paddingTop: 8,
         },
         tabBarActiveTintColor: '#c9a84c',
         tabBarInactiveTintColor: '#4a4a4a',
-        headerStyle: { backgroundColor: '#0a0a0a' },
-        headerTintColor: '#c9a84c',
-        headerTitleStyle: { fontFamily: 'PlayfairDisplay_700Bold' },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '500',
+          letterSpacing: 0.5,
+        },
       }}
     >
       <Tabs.Screen
-        name="memories"
+        name="index"
         options={{
           title: 'Memories',
-          tabBarIcon: ({ color, size }) => <Film color={color} size={size} />,
+          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 20 }}>🎞</Text>,
         }}
       />
       <Tabs.Screen
         name="render"
         options={{
           title: 'Render',
-          tabBarIcon: ({ color, size }) => <Camera color={color} size={size} />,
+          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 20 }}>🎬</Text>,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
+          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 20 }}>👤</Text>,
         }}
       />
     </Tabs>

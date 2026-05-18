@@ -3,15 +3,11 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@components/*": ["./src/components/*"],
-      "@hooks/*": ["./src/hooks/*"],
-      "@db/*": ["./src/db/*"],
-      "@billing/*": ["./src/billing/*"],
-      "@notifications/*": ["./src/notifications/*"],
-      "@perf/*": ["./src/perf/*"],
-      "@utils/*": ["./src/utils/*"]
-    }
+      "@/*": ["./*"],
+      "@memory-cinema/database": ["../../packages/database/src"],
+      "@memory-cinema/types": ["../../packages/types/src"]
+    },
+    "types": ["nativewind/types"]
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.d.ts", "expo-env.d.ts"]
 }
