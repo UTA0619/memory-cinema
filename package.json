@@ -11,7 +11,8 @@
     "clean": "turbo run clean && rm -rf node_modules",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
     "db:push": "turbo run db:push --filter=@memory-cinema/database",
-    "db:seed": "turbo run db:seed --filter=@memory-cinema/database"
+    "db:seed": "turbo run db:seed --filter=@memory-cinema/database",
+    "audit": "pnpm audit --audit-level=moderate"
   },
   "devDependencies": {
     "@memory-cinema/config": "workspace:*",
