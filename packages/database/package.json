@@ -1,0 +1,26 @@
+{
+  "name": "@memory-cinema/database",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./migrations": "./src/migrations/index.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit",
+    "db:push": "supabase db push",
+    "db:seed": "tsx src/seed.ts",
+    "db:types": "supabase gen types typescript --local > src/database.types.ts"
+  },
+  "dependencies": {
+    "@memory-cinema/types": "workspace:*",
+    "@supabase/supabase-js": "^2.46.1"
+  },
+  "devDependencies": {
+    "@memory-cinema/config": "workspace:*",
+    "typescript": "^5.6.3",
+    "tsx": "^4.19.2"
+  }
+}
