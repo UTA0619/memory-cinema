@@ -33,5 +33,6 @@ module.exports = {
     "**/*.config.mjs",
     "**/*.config.ts",
     "scripts/",
+    "packages/database/supabase/functions/**",
   ],
 };
