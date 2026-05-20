@@ -82,7 +82,7 @@ async function getUserTier(
   return { tier: effectiveTier, userId: user.id }
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   const requiredTier = getRequiredTier(pathname)
