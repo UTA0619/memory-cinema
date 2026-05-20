@@ -9,7 +9,7 @@
  * - After reveal_date   → shows the video (if available)
  */
 
-import { useEffect, useState } from 'react'
+import { use, useEffect, useState } from 'react'
 
 interface ShareData {
   title: string
@@ -70,8 +70,8 @@ function CountdownDisplay({ revealDate }: { revealDate: string }) {
   )
 }
 
-export default function FutureMemorySharePage({ params }: { params: { token: string } }) {
-  const { token } = params
+export default function FutureMemorySharePage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = use(params)
   const [data, setData] = useState<ShareData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)

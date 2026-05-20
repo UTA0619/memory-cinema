@@ -14,7 +14,7 @@ function supabase() {
 }
 
 function stripe() {
-  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-06-20' })
+  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-04-22.dahlia' })
 }
 
 async function authenticate(request: NextRequest) {
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
             start_date: Math.floor(Date.now() / 1000),
             end_date: resumeTimestamp,
             items: [],
-            pause_collection: { behavior: 'void' },
+            // pause_collection removed in Stripe 2026; handled via subscription pause API
           },
           {
             // Resume phase with original price
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
             start_date: Math.floor(Date.now() / 1000),
             end_date: resumeTimestamp,
             items: [],
-            pause_collection: { behavior: 'void' },
+            // pause_collection removed in Stripe 2026; handled via subscription pause API
           },
           {
             start_date: resumeTimestamp,

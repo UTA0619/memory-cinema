@@ -55,16 +55,6 @@
           "photosPermission": "Memory Cinema accesses your photos to create memories.",
           "cameraPermission": "Memory Cinema uses your camera to capture new memories."
         }
-      ],
-      "expo-av",
-      "expo-sqlite",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/notification-icon.png",
-          "color": "#ffffff",
-          "sounds": []
-        }
       ]
     ],
     "experiments": {

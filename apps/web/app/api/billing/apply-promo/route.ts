@@ -14,7 +14,7 @@ function supabase() {
 }
 
 function stripe() {
-  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-06-20' })
+  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-04-22.dahlia' })
 }
 
 async function authenticate(request: NextRequest) {
@@ -130,12 +130,13 @@ export async function POST(request: NextRequest) {
       }
 
       const promoCode = promoCodes.data[0]
-      stripeCouponId = typeof promoCode.coupon === 'string' ? promoCode.coupon : promoCode.coupon.id
-      const couponObj =
-        typeof promoCode.coupon === 'string'
-          ? await stripeClient.coupons.retrieve(promoCode.coupon)
-          : promoCode.coupon
-      discountPercent = couponObj.percent_off ?? null
+      // In Stripe API 2026-04-22, coupon is nested under restrictions; retrieve by ID
+      const promoAny = promoCode as unknown as { coupon?: { id?: string } | string }
+      const couponRef = promoAny.coupon
+      const couponId = typeof couponRef === 'string' ? couponRef : (couponRef?.id ?? '')
+      stripeCouponId = couponId
+      const couponObj = couponId ? await stripeClient.coupons.retrieve(couponId) : null
+      discountPercent = couponObj?.percent_off ?? null
     }
 
     // Load user's active subscription
@@ -152,10 +153,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No active subscription found' }, { status: 404 })
     }
 
-    // Apply coupon to Stripe subscription
+    // Apply coupon to Stripe subscription (API 2026: use discounts array)
     await stripeClient.subscriptions.update(sub.stripe_subscription_id, {
-      coupon: stripeCouponId,
-    })
+      discounts: stripeCouponId ? [{ coupon: stripeCouponId }] : [],
+    } as Parameters<typeof stripeClient.subscriptions.update>[1])
 
     // If referral code, record redemption and bump counter
     if (referralCodeRow) {

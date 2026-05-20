@@ -14,7 +14,7 @@ function supabase() {
 }
 
 function stripe() {
-  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-06-20' })
+  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-04-22.dahlia' })
 }
 
 async function authenticate(request: NextRequest) {
@@ -106,7 +106,8 @@ export async function POST(request: NextRequest) {
 
     if (!confirm) {
       // Preview proration — do not apply changes
-      const invoice = await stripeClient.invoices.retrieveUpcoming({
+      // Stripe 2026: createPreview replaces retrieveUpcoming
+      const invoice = await (stripeClient.invoices as any).createPreview({
         customer: subscription.customer as string,
         subscription: sub.stripe_subscription_id,
         subscription_details: {
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
       return (tierRank[tier] ?? 0) < (tierRank[sub.tier] ?? 0)
     })()
 
-    const updatedSubscription = await stripeClient.subscriptions.update(
+    const updatedSubscription = (await stripeClient.subscriptions.update(
       sub.stripe_subscription_id,
       {
         items: [{ id: subscriptionItemId, price: newPriceId }],
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
         billing_cycle_anchor: isDowngrade ? 'unchanged' : undefined,
         metadata: { supabase_user_id: user.id, tier },
       },
-    )
+    )) as unknown as Stripe.Subscription
 
     // Sync to DB immediately (webhook will also update, this is optimistic)
     await db

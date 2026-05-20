@@ -21,4 +21,4 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export { FatalError, RetryableError }
+// FatalError / RetryableError are workflow-internal; not exported as route fields

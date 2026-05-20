@@ -14,7 +14,7 @@ function supabase() {
 }
 
 function stripe() {
-  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-06-20' })
+  return new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-04-22.dahlia' })
 }
 
 async function authenticate(request: NextRequest) {
