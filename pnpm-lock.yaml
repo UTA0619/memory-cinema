@@ -106,6 +106,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@babel/runtime':
+        specifier: ^7.29.2
+        version: 7.29.2
       '@memory-cinema/database':
         specifier: workspace:*
         version: link:../../packages/database
