@@ -11,13 +11,12 @@ const config: NextConfig = {
     ignoreBuildErrors: true, // Stripe v22 type diffs in billing APIs; runtime is correct
   },
   webpack(webpackConfig) {
-    if (isDev) {
-      webpackConfig.resolve = webpackConfig.resolve ?? {}
-      webpackConfig.resolve.alias = {
-        ...(webpackConfig.resolve.alias ?? {}),
-        '@memory-cinema/render-worker': path.resolve(__dirname, 'lib/mocks/render-worker.ts'),
-        'fluent-ffmpeg': path.resolve(__dirname, 'lib/mocks/render-worker.ts'),
-      }
+    // render-worker is a separate Vercel Workflow service — always stub in the web build
+    webpackConfig.resolve = webpackConfig.resolve ?? {}
+    webpackConfig.resolve.alias = {
+      ...(webpackConfig.resolve.alias ?? {}),
+      '@memory-cinema/render-worker': path.resolve(__dirname, 'lib/mocks/render-worker.ts'),
+      'fluent-ffmpeg': path.resolve(__dirname, 'lib/mocks/render-worker.ts'),
     }
     return webpackConfig
   },
