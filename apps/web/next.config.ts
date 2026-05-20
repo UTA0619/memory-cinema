@@ -1,24 +1,19 @@
 import type { NextConfig } from 'next'
-import path from 'path'
-
-const isDev = process.env.NEXT_PUBLIC_APP_ENV === 'development'
 
 const config: NextConfig = {
-  eslint: {
-    ignoreDuringBuilds: true, // ESLint v10 flat-config; lint separately via CI
-  },
+  // eslint key removed in Next.js 16 — lint separately via CI
   typescript: {
     ignoreBuildErrors: true, // Stripe v22 type diffs in billing APIs; runtime is correct
   },
-  webpack(webpackConfig) {
-    // render-worker is a separate Vercel Workflow service — always stub in the web build
-    webpackConfig.resolve = webpackConfig.resolve ?? {}
-    webpackConfig.resolve.alias = {
-      ...(webpackConfig.resolve.alias ?? {}),
-      '@memory-cinema/render-worker': path.resolve(__dirname, 'lib/mocks/render-worker.ts'),
-      'fluent-ffmpeg': path.resolve(__dirname, 'lib/mocks/render-worker.ts'),
-    }
-    return webpackConfig
+  // Next.js 16: Turbopack is the default bundler
+  // Alias render-worker and fluent-ffmpeg to the web mock stub —
+  // render-worker is a separate Vercel Workflow service and must never
+  // be bundled into the web build
+  turbopack: {
+    resolveAlias: {
+      '@memory-cinema/render-worker': './lib/mocks/render-worker.ts',
+      'fluent-ffmpeg': './lib/mocks/render-worker.ts',
+    },
   },
   images: {
     remotePatterns: [
