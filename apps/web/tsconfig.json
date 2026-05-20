@@ -3,11 +3,12 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"],
+      "@/*": ["./*"],
       "@memory-cinema/types": ["../../packages/types/src/index.ts"],
       "@memory-cinema/ui": ["../../packages/ui/src/index.ts"],
       "@memory-cinema/database": ["../../packages/database/src/index.ts"]
-    }
+    },
+    "incremental": true
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
   "exclude": ["node_modules"]

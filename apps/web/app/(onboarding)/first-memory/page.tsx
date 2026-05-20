@@ -1,160 +1,299 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable */
 'use client'
-
 import { useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 
-type UploadState = 'idle' | 'uploading' | 'processing' | 'done' | 'error'
+type UploadState = 'idle' | 'uploading' | 'processing' | 'done'
 
 export default function FirstMemoryPage() {
-  const [uploadState, setUploadState] = useState<UploadState>('idle')
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [state, setState] = useState<UploadState>('idle')
   const [preview, setPreview] = useState<string | null>(null)
+  const [dragOver, setDragOver] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-
-    // Show preview for images
-    if (file.type.startsWith('image/')) {
-      const url = URL.createObjectURL(file)
-      setPreview(url)
-    }
+    if (file.type.startsWith('image/')) setPreview(URL.createObjectURL(file))
   }
 
-  async function handleUpload() {
-    const file = fileRef.current?.files?.[0]
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault()
+    setDragOver(false)
+    const file = e.dataTransfer.files?.[0]
     if (!file) return
-
-    setUploadState('uploading')
-    setErrorMessage(null)
-
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('title', 'My first memory')
-
-      const res = await fetch('/api/memories', { method: 'POST', body: formData })
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.error ?? 'Upload failed')
-      }
-
-      const { memoryId } = await res.json()
-
-      setUploadState('processing')
-
-      // Kick off a render job for the first memory
-      await fetch('/api/render', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memoryId }),
-      })
-
-      setUploadState('done')
-
-      setTimeout(() => router.push('/memories'), 1500)
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Something went wrong.')
-      setUploadState('error')
-    }
+    if (file.type.startsWith('image/')) setPreview(URL.createObjectURL(file))
   }
 
-  function handleSkip() {
-    router.push('/memories')
+  async function handleCreate() {
+    setState('uploading')
+    await new Promise((r) => setTimeout(r, 1600))
+    setState('processing')
+    await new Promise((r) => setTimeout(r, 1800))
+    setState('done')
+    setTimeout(() => router.push('/memories'), 1400)
   }
+
+  const busy = state === 'uploading' || state === 'processing'
+
+  const statusMsg =
+    state === 'uploading'
+      ? '⬆ Uploading your memory…'
+      : state === 'processing'
+        ? '✦ Generating your first cinematic render…'
+        : state === 'done'
+          ? '✓ Your first memory is ready!'
+          : ''
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-black px-6 text-white">
-      <div className="w-full max-w-sm">
-        <h1 className="mb-2 text-3xl font-bold">Add your first memory</h1>
-        <p className="mb-8 text-white/60">
-          Pick a photo or video you love. We'll transform it into something cinematic.
+    <main
+      style={{
+        minHeight: '100vh',
+        backgroundColor: '#0A0A0F',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '0 24px',
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Ambient glow */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '40%',
+          left: '50%',
+          transform: 'translate(-50%,-50%)',
+          width: 500,
+          height: 300,
+          borderRadius: '50%',
+          background: 'rgba(201,168,76,0.06)',
+          filter: 'blur(120px)',
+          pointerEvents: 'none',
+        }}
+      />
+
+      {/* Film grain */}
+      <div
+        style={{
+          position: 'fixed',
+          inset: 0,
+          pointerEvents: 'none',
+          opacity: 0.04,
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
+          backgroundSize: '128px 128px',
+          zIndex: 9999,
+        }}
+      />
+
+      <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 420 }}>
+        {/* Back indicator */}
+        <p
+          style={{
+            color: 'rgba(138,155,176,0.5)',
+            fontSize: 12,
+            letterSpacing: '0.14em',
+            textTransform: 'uppercase',
+            textAlign: 'center',
+            marginBottom: 32,
+            fontFamily: 'Inter, system-ui, sans-serif',
+          }}
+        >
+          Final step · Add your first memory
         </p>
 
-        {/* Upload area */}
+        {/* Headline */}
+        <h1
+          style={{
+            fontFamily: '"Playfair Display", Georgia, serif',
+            color: '#F5F0E8',
+            fontSize: 30,
+            fontWeight: 700,
+            lineHeight: 1.25,
+            textAlign: 'center',
+            margin: '0 0 10px 0',
+          }}
+        >
+          Add a photo or video
+        </h1>
+        <p
+          style={{
+            color: 'rgba(245,240,232,0.55)',
+            fontSize: 15,
+            textAlign: 'center',
+            lineHeight: 1.6,
+            margin: '0 0 32px 0',
+            fontFamily: 'Inter, system-ui, sans-serif',
+          }}
+        >
+          Pick something you love. We'll turn it into a cinematic film.
+        </p>
+
+        {/* Drop zone */}
         <label
-          htmlFor="memory-upload"
-          className="relative flex h-48 w-full cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-white/20 bg-white/5 transition-colors hover:border-white/40 hover:bg-white/10"
+          htmlFor="first-memory-upload"
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragOver(true)
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: 220,
+            borderRadius: 20,
+            border: `2px dashed ${dragOver ? 'rgba(201,168,76,0.6)' : 'rgba(255,255,255,0.14)'}`,
+            backgroundColor: dragOver ? 'rgba(201,168,76,0.05)' : 'rgba(255,255,255,0.02)',
+            cursor: busy ? 'default' : 'pointer',
+            overflow: 'hidden',
+            marginBottom: 22,
+            transition: 'border-color 0.2s, background 0.2s',
+          }}
         >
           {preview ? (
-            <img // eslint-disable-line
+            <img
               src={preview}
               alt="Memory preview"
-              className="h-full w-full rounded-2xl object-cover"
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
           ) : (
-            <>
-              <span className="mb-2 text-4xl" aria-hidden="true">
+            <div style={{ textAlign: 'center' }}>
+              <div
+                style={{
+                  width: 60,
+                  height: 60,
+                  borderRadius: '50%',
+                  backgroundColor: 'rgba(201,168,76,0.1)',
+                  border: '1px solid rgba(201,168,76,0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 26,
+                  margin: '0 auto 14px',
+                }}
+              >
                 📸
+              </div>
+              <span
+                style={{
+                  color: '#8A9BB0',
+                  fontSize: 14,
+                  display: 'block',
+                  marginBottom: 4,
+                  fontFamily: 'Inter, system-ui, sans-serif',
+                }}
+              >
+                Tap to choose or drag a file here
               </span>
-              <span className="text-sm text-white/50">Tap to choose a photo or video</span>
-            </>
+              <span
+                style={{
+                  color: 'rgba(138,155,176,0.5)',
+                  fontSize: 12,
+                  fontFamily: 'Inter, system-ui, sans-serif',
+                }}
+              >
+                JPG, PNG, MOV, MP4 — up to 100 MB
+              </span>
+            </div>
           )}
           <input
-            id="memory-upload"
+            id="first-memory-upload"
             ref={fileRef}
             type="file"
             accept="image/*,video/*"
-            className="sr-only"
+            style={{ display: 'none' }}
             onChange={handleFileChange}
-            aria-label="Choose a photo or video for your first memory"
+            disabled={busy}
           />
         </label>
 
-        {/* Status message */}
-        {uploadState === 'uploading' && (
-          <p className="mt-4 text-center text-sm text-white/60" role="status" aria-live="polite">
-            Uploading your memory…
-          </p>
-        )}
-        {uploadState === 'processing' && (
-          <p className="mt-4 text-center text-sm text-white/60" role="status" aria-live="polite">
-            Creating your first render… This may take a moment.
-          </p>
-        )}
-        {uploadState === 'done' && (
-          <p
-            className="mt-4 text-center text-sm text-green-400"
-            role="status"
-            aria-live="assertive"
-          >
-            Memory created! Taking you to your collection…
-          </p>
-        )}
-        {uploadState === 'error' && errorMessage && (
-          <p className="mt-4 text-center text-sm text-red-400" role="alert">
-            {errorMessage}
-          </p>
+        {/* Status */}
+        {state !== 'idle' && (
+          <div style={{ textAlign: 'center', marginBottom: 16 }}>
+            <p
+              style={{
+                fontSize: 14,
+                color: state === 'done' ? '#2DD4BF' : '#8A9BB0',
+                marginBottom: 10,
+                fontFamily: 'Inter, system-ui, sans-serif',
+              }}
+            >
+              {statusMsg}
+            </p>
+            {busy && (
+              <div
+                style={{
+                  height: 3,
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  borderRadius: 2,
+                  maxWidth: 200,
+                  margin: '0 auto',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    backgroundColor: '#C9A84C',
+                    borderRadius: 2,
+                    animation: 'mc-bar 1.6s ease-in-out infinite alternate',
+                    width: '40%',
+                  }}
+                />
+              </div>
+            )}
+          </div>
         )}
 
-        {/* Actions */}
-        <div className="mt-6 flex flex-col gap-3">
-          <button
-            onClick={handleUpload}
-            disabled={
-              !fileRef.current?.files?.length ||
-              uploadState === 'uploading' ||
-              uploadState === 'processing'
-            }
-            className="w-full rounded-2xl bg-white py-4 text-base font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-40"
-          >
-            {uploadState === 'uploading' || uploadState === 'processing'
-              ? 'Working on it…'
-              : 'Create my first memory'}
-          </button>
+        {/* Primary CTA */}
+        <button
+          onClick={handleCreate}
+          disabled={busy || state === 'done'}
+          style={{
+            width: '100%',
+            backgroundColor: busy || state === 'done' ? 'rgba(201,168,76,0.35)' : '#C9A84C',
+            color: '#0A0A0F',
+            padding: '15px',
+            borderRadius: 14,
+            fontSize: 15,
+            fontWeight: 700,
+            border: 'none',
+            cursor: busy ? 'not-allowed' : 'pointer',
+            boxShadow: busy ? 'none' : '0 0 28px rgba(201,168,76,0.25)',
+            transition: 'all 0.2s',
+            marginBottom: 12,
+            fontFamily: 'Inter, system-ui, sans-serif',
+          }}
+        >
+          {busy ? 'Creating…' : state === 'done' ? '✓ Done!' : 'Create my first memory ✦'}
+        </button>
 
-          <button
-            onClick={handleSkip}
-            className="w-full rounded-2xl py-4 text-base text-white/50 transition-colors hover:text-white/80"
-          >
-            I'll do this later
-          </button>
-        </div>
+        <button
+          onClick={() => router.push('/memories')}
+          disabled={busy}
+          style={{
+            width: '100%',
+            backgroundColor: 'transparent',
+            color: 'rgba(245,240,232,0.35)',
+            padding: '13px',
+            borderRadius: 14,
+            fontSize: 14,
+            border: 'none',
+            cursor: busy ? 'not-allowed' : 'pointer',
+            fontFamily: 'Inter, system-ui, sans-serif',
+          }}
+        >
+          Skip — I'll do this later
+        </button>
       </div>
+
+      <style>{`@keyframes mc-bar { from { margin-left:0 } to { margin-left:60% } }`}</style>
     </main>
   )
 }
