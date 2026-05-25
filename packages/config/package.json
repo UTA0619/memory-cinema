@@ -8,5 +8,8 @@
     "./typescript/nextjs": "./typescript/nextjs.json",
     "./typescript/react-library": "./typescript/react-library.json",
     "./tailwind": "./tailwind.js"
+  },
+  "dependencies": {
+    "tailwindcss-animate": "^1.0.7"
   }
 }

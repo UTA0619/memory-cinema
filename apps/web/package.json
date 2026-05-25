@@ -12,6 +12,7 @@
   "dependencies": {
     "@memory-cinema/ai-engine": "workspace:*",
     "@memory-cinema/database": "workspace:*",
+    "@memory-cinema/storage": "workspace:*",
     "@memory-cinema/types": "workspace:*",
     "@sentry/nextjs": "^10.53.1",
     "@supabase/ssr": "^0.5.1",
