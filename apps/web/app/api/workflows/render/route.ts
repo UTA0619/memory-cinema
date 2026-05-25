@@ -5,7 +5,7 @@ import { FatalError, RetryableError } from 'workflow'
 import * as Sentry from '@sentry/nextjs'
 import { renderWorkflow } from '../../../../workflows/render'
 
-export const maxDuration = 800 // Pro plan — rendering can take up to 10 min
+export const maxDuration = 60 // Route only starts the Workflow job; actual rendering runs durably outside this function
 
 export async function POST(request: NextRequest) {
   const { jobId } = (await request.json()) as { jobId?: string }
