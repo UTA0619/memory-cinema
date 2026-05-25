@@ -2,6 +2,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import {
+  ActivityIndicator,
   FlatList,
   Platform,
   Pressable,
@@ -12,13 +13,8 @@ import {
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import {
-  EMOTION_COLOR,
-  EMOTION_LABELS,
-  MOCK_MEMORIES,
-  type Emotion,
-  type Memory,
-} from '../../lib/mock-data'
+import { EMOTION_COLOR, EMOTION_LABELS, type Emotion, type Memory } from '../../lib/mock-data'
+import { useMemories } from '../../lib/use-memories'
 
 const EMOTIONS: Emotion[] = ['joy', 'nostalgia', 'melancholy', 'love', 'wonder', 'anticipation']
 
@@ -79,11 +75,12 @@ function MemoryCard({ memory, onPress }: { memory: Memory; onPress: () => void }
 export default function MemoriesScreen() {
   const router = useRouter()
   const [activeFilter, setActiveFilter] = useState<Emotion | 'all'>('all')
+  const { memories, loading } = useMemories()
 
   const filtered =
-    activeFilter === 'all' ? MOCK_MEMORIES : MOCK_MEMORIES.filter((m) => m.emotion === activeFilter)
+    activeFilter === 'all' ? memories : memories.filter((m) => m.emotion === activeFilter)
 
-  const countFor = (e: Emotion) => MOCK_MEMORIES.filter((m) => m.emotion === e).length
+  const countFor = (e: Emotion) => memories.filter((m) => m.emotion === e).length
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -92,7 +89,7 @@ export default function MemoriesScreen() {
         <View>
           <Text style={styles.headerTitle}>Memory Cinema</Text>
           <Text style={styles.headerSubtitle}>
-            {MOCK_MEMORIES.length} memories · {filtered.length} showing
+            {memories.length} memories · {filtered.length} showing
           </Text>
         </View>
         <TouchableOpacity
@@ -118,7 +115,7 @@ export default function MemoriesScreen() {
           <Text
             style={[styles.filterChipText, activeFilter === 'all' && styles.filterChipTextActive]}
           >
-            All {MOCK_MEMORIES.length}
+            All {memories.length}
           </Text>
         </Pressable>
         {EMOTIONS.map((e) => (

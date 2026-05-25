@@ -2,16 +2,18 @@
 import { useRouter } from 'expo-router'
 import { FlatList, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { MOCK_MEMORIES, MOCK_RENDERS } from '../../lib/mock-data'
+import { useMemories, useRenders } from '../../lib/use-memories'
 
 const STYLES_LIST = ['Nostalgic Documentary', 'Cinematic Trailer', 'Epic Montage', 'Quiet Memoir']
 
 export default function RenderScreen() {
   const router = useRouter()
+  const { renders } = useRenders()
+  const { memories } = useMemories()
 
-  const totalRuntime = MOCK_RENDERS.reduce((acc, r) => {
+  const totalRuntime = renders.reduce((acc, r) => {
     const [m, s] = r.duration.split(':').map(Number)
-    return acc + m * 60 + s
+    return acc + m * 60 + (s || 0)
   }, 0)
   const totalMin = Math.floor(totalRuntime / 60)
   const totalSec = totalRuntime % 60
@@ -27,10 +29,10 @@ export default function RenderScreen() {
       {/* Stats row */}
       <View style={styles.statsRow}>
         {[
-          { label: 'Films', value: String(MOCK_RENDERS.length) },
+          { label: 'Films', value: String(renders.length) },
           { label: 'Runtime', value: `${totalMin}m ${totalSec}s` },
-          { label: 'Styles', value: String(new Set(MOCK_RENDERS.map((r) => r.style)).size) },
-          { label: 'Memories', value: String(MOCK_MEMORIES.filter((m) => m.hasRender).length) },
+          { label: 'Styles', value: String(new Set(renders.map((r) => r.style)).size) },
+          { label: 'Memories', value: String(memories.filter((m) => m.hasRender).length) },
         ].map((stat) => (
           <View key={stat.label} style={styles.statCard}>
             <Text style={styles.statValue}>{stat.value}</Text>
@@ -41,7 +43,7 @@ export default function RenderScreen() {
 
       {/* Render list */}
       <FlatList
-        data={MOCK_RENDERS}
+        data={renders}
         keyExtractor={(r) => r.id}
         renderItem={({ item: render }) => (
           <TouchableOpacity

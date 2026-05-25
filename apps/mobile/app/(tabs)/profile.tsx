@@ -1,17 +1,54 @@
 /* eslint-disable */
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Alert, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { router } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { supabase } from '../../lib/supabase'
+import type { User } from '@supabase/supabase-js'
 import { MOCK_MEMORIES, MOCK_RENDERS } from '../../lib/mock-data'
 
 const SETTINGS = [
-  { label: 'Notifications', icon: '🔔', sub: 'Render completion, reminders' },
-  { label: 'Storage', icon: '💾', sub: 'Manage your memory files' },
-  { label: 'Privacy', icon: '🔒', sub: 'Data & sharing preferences' },
-  { label: 'Help & Support', icon: '💬', sub: 'FAQs and contact' },
-  { label: 'About', icon: 'ℹ️', sub: 'Version 1.0.0' },
+  {
+    label: 'Notifications',
+    icon: 'notifications-outline' as const,
+    sub: 'Render completion, reminders',
+  },
+  { label: 'Storage', icon: 'cloud-outline' as const, sub: 'Manage your memory files' },
+  { label: 'Privacy', icon: 'lock-closed-outline' as const, sub: 'Data & sharing preferences' },
+  { label: 'Help & Support', icon: 'chatbubble-outline' as const, sub: 'FAQs and contact' },
+  { label: 'About', icon: 'information-circle-outline' as const, sub: 'Version 1.0.0' },
 ]
 
 export default function ProfileScreen() {
+  const [user, setUser] = useState<User | null>(null)
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => setUser(user))
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null))
+    return () => subscription.unsubscribe()
+  }, [])
+
+  async function handleSignOut() {
+    Alert.alert('サインアウト', 'サインアウトしますか？', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: 'サインアウト',
+        style: 'destructive',
+        onPress: async () => {
+          await supabase.auth.signOut()
+          router.replace('/(auth)/login')
+        },
+      },
+    ])
+  }
+
+  const displayName = user?.user_metadata?.display_name || user?.user_metadata?.full_name || 'User'
+  const email = user?.email || ''
+  const initial = displayName.charAt(0).toUpperCase()
+
   const renderedCount = MOCK_MEMORIES.filter((m) => m.renderStatus === 'done').length
   const totalRuntime = MOCK_RENDERS.reduce((acc, r) => {
     const [m] = r.duration.split(':').map(Number)
@@ -21,21 +58,20 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Header */}
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Profile</Text>
           <Text style={styles.headerSubtitle}>Your account</Text>
         </View>
 
-        {/* Avatar + Name */}
+        {/* Avatar */}
         <View style={styles.avatarSection}>
           <View style={styles.avatarRing}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>T</Text>
+              <Text style={styles.avatarText}>{initial}</Text>
             </View>
           </View>
-          <Text style={styles.userName}>Taylor</Text>
-          <Text style={styles.userEmail}>taylor@memorycinema.app</Text>
+          <Text style={styles.userName}>{displayName}</Text>
+          <Text style={styles.userEmail}>{email}</Text>
           <View style={styles.freePlanBadge}>
             <Text style={styles.freePlanText}>✦ Free Plan</Text>
           </View>
@@ -55,7 +91,7 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        {/* Upgrade card */}
+        {/* Upgrade */}
         <View style={styles.upgradeCard}>
           <View style={styles.upgradeTextBlock}>
             <Text style={styles.upgradeTitle}>Cinema Pro</Text>
@@ -68,7 +104,7 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Settings list */}
+        {/* Settings */}
         <Text style={styles.sectionTitle}>Settings</Text>
         <View style={styles.settingsList}>
           {SETTINGS.map((item, index) => (
@@ -77,22 +113,23 @@ export default function ProfileScreen() {
               style={[styles.settingRow, index < SETTINGS.length - 1 && styles.settingRowBorder]}
               activeOpacity={0.7}
             >
-              <Text style={styles.settingIcon}>{item.icon}</Text>
+              <Ionicons name={item.icon} size={20} color="#888" />
               <View style={styles.settingTextBlock}>
                 <Text style={styles.settingLabel}>{item.label}</Text>
                 <Text style={styles.settingSub}>{item.sub}</Text>
               </View>
-              <Text style={styles.settingChevron}>›</Text>
+              <Ionicons name="chevron-forward" size={16} color="#444" />
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* Sign out */}
-        <TouchableOpacity style={styles.signOutButton} activeOpacity={0.7}>
-          <Text style={styles.signOutText}>Sign Out</Text>
+        {/* Sign Out */}
+        <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut} activeOpacity={0.7}>
+          <Ionicons name="log-out-outline" size={18} color="#E85454" style={{ marginRight: 8 }} />
+          <Text style={styles.signOutText}>サインアウト</Text>
         </TouchableOpacity>
 
-        <Text style={styles.versionText}>Memory Cinema v1.0.0 · Built with ♥</Text>
+        <Text style={styles.versionText}>Memory Cinema v1.0.0</Text>
       </ScrollView>
     </SafeAreaView>
   )
@@ -110,12 +147,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   headerSubtitle: { fontSize: 12, color: '#666', marginTop: 2 },
-
-  avatarSection: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    gap: 8,
-  },
+  avatarSection: { alignItems: 'center', paddingVertical: 24, gap: 8 },
   avatarRing: {
     width: 80,
     height: 80,
@@ -133,11 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  avatarText: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#C9A84C',
-  },
+  avatarText: { fontSize: 28, fontWeight: '700', color: '#C9A84C' },
   userName: {
     fontSize: 20,
     fontWeight: '700',
@@ -154,13 +182,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(201,168,76,0.25)',
   },
   freePlanText: { fontSize: 12, color: '#C9A84C', fontWeight: '600' },
-
-  statsRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 10,
-    marginBottom: 20,
-  },
+  statsRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 20 },
   statCard: {
     flex: 1,
     backgroundColor: 'rgba(255,255,255,0.04)',
@@ -177,7 +199,6 @@ const styles = StyleSheet.create({
     color: '#F5F0E8',
   },
   statLabel: { fontSize: 11, color: '#555', marginTop: 2 },
-
   upgradeCard: {
     marginHorizontal: 20,
     marginBottom: 28,
@@ -205,7 +226,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   upgradeButtonText: { color: '#0A0A0F', fontSize: 13, fontWeight: '700' },
-
   sectionTitle: {
     fontSize: 12,
     color: '#555',
@@ -231,25 +251,21 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     gap: 14,
   },
-  settingRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
-  },
-  settingIcon: { fontSize: 20, width: 28, textAlign: 'center' },
+  settingRowBorder: { borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
   settingTextBlock: { flex: 1 },
   settingLabel: { fontSize: 14, color: '#E5E5E5', fontWeight: '500' },
   settingSub: { fontSize: 11, color: '#555', marginTop: 1 },
-  settingChevron: { fontSize: 20, color: '#444', fontWeight: '300' },
-
   signOutButton: {
     marginHorizontal: 20,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: 'rgba(232,84,84,0.3)',
     paddingVertical: 14,
     alignItems: 'center',
     marginBottom: 24,
+    flexDirection: 'row',
+    justifyContent: 'center',
   },
-  signOutText: { fontSize: 14, color: '#888', fontWeight: '500' },
-  versionText: { textAlign: 'center', fontSize: 11, color: '#333' },
+  signOutText: { fontSize: 14, color: '#E85454', fontWeight: '600' },
+  versionText: { textAlign: 'center', fontSize: 11, color: '#333', marginBottom: 8 },
 })

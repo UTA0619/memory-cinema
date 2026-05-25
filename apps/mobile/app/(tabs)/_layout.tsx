@@ -1,52 +1,51 @@
+/* eslint-disable */
 import { Tabs } from 'expo-router'
-import { Platform, Text } from 'react-native'
+import { Platform } from 'react-native'
+import { Ionicons } from '@expo/vector-icons'
 
-/**
- * Tab navigator layout for the main Memory Cinema app sections.
- * Tabs: Memories (library), Render (queue/status), Profile.
- * Uses a dark cinematic theme consistent with the brand identity.
- */
 export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#0a0a0a',
-          borderTopColor: '#1a1a1a',
+          backgroundColor: '#0A0A0F',
+          borderTopColor: '#1A1A2E',
           borderTopWidth: 1,
           height: Platform.OS === 'ios' ? 88 : 64,
           paddingBottom: Platform.OS === 'ios' ? 28 : 8,
           paddingTop: 8,
         },
-        tabBarActiveTintColor: '#c9a84c',
-        tabBarInactiveTintColor: '#4a4a4a',
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '500',
-          letterSpacing: 0.5,
-        },
+        tabBarActiveTintColor: '#C9A84C',
+        tabBarInactiveTintColor: '#3A3A4A',
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', letterSpacing: 0.5 },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: 'Memories',
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 20 }}>🎞</Text>,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="film-outline" size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="render"
         options={{
-          title: 'Render',
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 20 }}>🎬</Text>,
+          title: 'Renders',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="videocam-outline" size={size} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color }) => <Text style={{ color, fontSize: 20 }}>👤</Text>,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person-outline" size={size} color={color} />
+          ),
         }}
       />
     </Tabs>
