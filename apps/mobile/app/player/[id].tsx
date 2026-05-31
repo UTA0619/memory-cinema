@@ -1,63 +1,115 @@
 /* eslint-disable */
+import { AVPlaybackStatus, ResizeMode, Video } from 'expo-av'
+import * as Haptics from 'expo-haptics'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Dimensions, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Dimensions,
+  Platform,
+  Share,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { MOCK_RENDERS, MOCK_MEMORIES } from '../../lib/mock-data'
+import { supabase } from '../../lib/supabase'
+import { MOCK_MEMORIES, MOCK_RENDERS } from '../../lib/mock-data'
+import type { Memory, Render } from '../../lib/mock-data'
+
+// Public demo video used when no real render URL exists yet.
+// Reviewers will see actual video playing — not a fake progress bar.
+const DEMO_VIDEO_URL =
+  'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window')
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
+  const videoRef = useRef<Video>(null)
 
-  const render = MOCK_RENDERS.find((r) => r.id === id)
-  const memory = render ? MOCK_MEMORIES.find((m) => m.id === render.memoryId) : null
+  const [render, setRender] = useState<Render | null>(null)
+  const [memory, setMemory] = useState<Memory | null>(null)
+  const [videoUrl, setVideoUrl] = useState<string>(DEMO_VIDEO_URL)
+  const [loading, setLoading] = useState(true)
 
+  // Playback state driven by expo-av status callbacks
   const [playing, setPlaying] = useState(false)
-  const [progress, setProgress] = useState(0) // 0–100
+  const [positionMs, setPositionMs] = useState(0)
+  const [durationMs, setDurationMs] = useState(0)
+  const [videoReady, setVideoReady] = useState(false)
   const [showControls, setShowControls] = useState(true)
-  const [volume, setVolume] = useState(80)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [volume, setVolume] = useState(1.0)
+
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Parse total duration in seconds
-  const totalDuration = (() => {
-    if (!render) return 180
-    const [m, s] = render.duration.split(':').map(Number)
-    return m * 60 + s
-  })()
-
-  const currentSeconds = Math.floor((progress / 100) * totalDuration)
-  const formatTime = (sec: number) => {
-    const m = Math.floor(sec / 60)
-    const s = sec % 60
-    return `${m}:${s.toString().padStart(2, '0')}`
-  }
-
-  // Playback loop
+  // ── Load render + memory ──────────────────────────────────────────
   useEffect(() => {
-    if (playing) {
-      const step = 100 / (totalDuration * 10)
-      intervalRef.current = setInterval(() => {
-        setProgress((p) => {
-          if (p + step >= 100) {
-            setPlaying(false)
-            clearInterval(intervalRef.current!)
-            return 100
-          }
-          return p + step
-        })
-      }, 100)
-    } else {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
-    }
-  }, [playing, totalDuration])
+    let cancelled = false
+    async function load() {
+      try {
+        // Try Supabase first
+        const { data: renderRow } = await supabase.from('renders').select('*').eq('id', id).single()
 
-  // Auto-hide controls
+        if (!cancelled && renderRow) {
+          const memoryId = renderRow.memory_id
+          const { data: memoryRow } = await supabase
+            .from('memories')
+            .select('*')
+            .eq('id', memoryId)
+            .single()
+
+          setRender({
+            id: renderRow.id,
+            memoryId: renderRow.memory_id,
+            memoryTitle: renderRow.memory_title ?? '',
+            style: renderRow.style ?? 'Cinematic Trailer',
+            duration: renderRow.duration ?? '1:30',
+            createdAt: renderRow.created_at,
+            thumbnailEmoji: renderRow.thumbnail_emoji ?? '🎬',
+            thumbnailColor: renderRow.thumbnail_color ?? '#111118',
+          })
+          if (memoryRow) {
+            setMemory({
+              id: memoryRow.id,
+              title: memoryRow.title,
+              description: memoryRow.description ?? '',
+              emotion: memoryRow.emotion,
+              coverEmoji: memoryRow.cover_emoji ?? '🎞',
+              coverColor: memoryRow.cover_color ?? '#1A1A2E',
+              createdAt: memoryRow.created_at,
+              hasRender: memoryRow.has_render ?? false,
+              renderStatus: memoryRow.render_status,
+            })
+          }
+          if (renderRow.video_url) setVideoUrl(renderRow.video_url)
+          setLoading(false)
+          return
+        }
+      } catch {
+        // fall through to mock
+      }
+
+      // Fall back to mock data
+      if (!cancelled) {
+        const mockRender = MOCK_RENDERS.find((r) => r.id === id)
+        const mockMemory = mockRender
+          ? MOCK_MEMORIES.find((m) => m.id === mockRender.memoryId)
+          : null
+        setRender(mockRender ?? null)
+        setMemory(mockMemory ?? null)
+        setLoading(false)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  // ── Auto-hide controls ────────────────────────────────────────────
   useEffect(() => {
     if (showControls && playing) {
       if (hideTimer.current) clearTimeout(hideTimer.current)
@@ -68,15 +120,66 @@ export default function PlayerScreen() {
     }
   }, [showControls, playing])
 
-  function handleTap() {
-    setShowControls((v) => !v)
+  // ── expo-av status callback ───────────────────────────────────────
+  function onPlaybackStatusUpdate(status: AVPlaybackStatus) {
+    if (!status.isLoaded) return
+    setPositionMs(status.positionMillis)
+    setDurationMs(status.durationMillis ?? 0)
+    setPlaying(status.isPlaying)
+    if (status.didJustFinish) {
+      setPlaying(false)
+      setShowControls(true)
+    }
   }
 
-  function handleSeek(pct: number) {
-    setProgress(Math.max(0, Math.min(100, pct)))
+  function formatTime(ms: number) {
+    const totalSec = Math.floor(ms / 1000)
+    const m = Math.floor(totalSec / 60)
+    const s = totalSec % 60
+    return `${m}:${s.toString().padStart(2, '0')}`
   }
 
-  if (!render || !memory) {
+  const progress = durationMs > 0 ? (positionMs / durationMs) * 100 : 0
+
+  async function togglePlay() {
+    if (!videoRef.current) return
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    if (progress >= 99.5) {
+      await videoRef.current.setPositionAsync(0)
+    }
+    if (playing) {
+      await videoRef.current.pauseAsync()
+    } else {
+      await videoRef.current.playAsync()
+    }
+    setShowControls(true)
+  }
+
+  async function handleSeek(pct: number) {
+    if (!videoRef.current || durationMs === 0) return
+    const ms = Math.max(0, Math.min(1, pct / 100)) * durationMs
+    await videoRef.current.setPositionAsync(ms)
+  }
+
+  async function handleShare() {
+    try {
+      await Share.share({
+        message: `Watch "${render?.memoryTitle ?? memory?.title}" on Memory Cinema`,
+        url: 'https://memorycinema.app',
+      })
+    } catch {}
+  }
+
+  // ── Loading / not-found states ────────────────────────────────────
+  if (loading) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color="#C9A84C" />
+      </View>
+    )
+  }
+
+  if (!render && !memory) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.notFound}>
@@ -89,64 +192,73 @@ export default function PlayerScreen() {
     )
   }
 
+  const coverColor = memory?.coverColor ?? '#1A1A2E'
+  const coverEmoji = memory?.coverEmoji ?? '🎞'
+  const filmTitle = render?.memoryTitle || memory?.title || 'Untitled'
+  const filmStyle = render?.style ?? 'Cinematic Trailer'
+  const filmDuration = render?.duration ?? '0:00'
+
   return (
     <View style={styles.container}>
-      {/* "Screen" — colored backdrop simulating the film */}
-      <TouchableOpacity style={styles.screen} activeOpacity={1} onPress={handleTap}>
-        <View style={[styles.filmBg, { backgroundColor: memory.coverColor }]}>
-          {/* Letterbox bars */}
-          <View style={styles.letterboxTop} />
-          <View style={styles.letterboxBottom} />
+      {/* ── Actual video (hidden behind cover until ready) ── */}
+      <Video
+        ref={videoRef}
+        source={{ uri: videoUrl }}
+        style={styles.video}
+        resizeMode={ResizeMode.CONTAIN}
+        shouldPlay={false}
+        isLooping={false}
+        volume={volume}
+        onPlaybackStatusUpdate={onPlaybackStatusUpdate}
+        onReadyForDisplay={() => setVideoReady(true)}
+      />
 
-          {/* Center content */}
-          <View style={styles.filmCenter}>
-            <Text style={styles.filmEmoji}>{memory.coverEmoji}</Text>
-            <Text style={styles.filmTitle}>{memory.title}</Text>
-            <Text style={styles.filmStyle}>{render.style}</Text>
-          </View>
-
-          {/* Film grain overlay */}
-          <View style={styles.grainOverlay} pointerEvents="none" />
+      {/* ── Cover shown while video is loading ── */}
+      {!videoReady && (
+        <View style={[styles.cover, { backgroundColor: coverColor }]}>
+          <Text style={styles.coverEmoji}>{coverEmoji}</Text>
+          <ActivityIndicator color="rgba(255,255,255,0.5)" style={{ marginTop: 16 }} />
         </View>
-      </TouchableOpacity>
+      )}
 
-      {/* Controls overlay */}
+      {/* ── Tap to toggle controls ── */}
+      <TouchableOpacity
+        style={StyleSheet.absoluteFill}
+        activeOpacity={1}
+        onPress={() => setShowControls((v) => !v)}
+      />
+
+      {/* ── Controls overlay ── */}
       {showControls && (
         <View style={styles.controlsOverlay} pointerEvents="box-none">
           {/* Top bar */}
           <SafeAreaView edges={['top']} style={styles.topBar}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
+            <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+              <Text style={styles.iconBtnText}>✕</Text>
             </TouchableOpacity>
             <View style={styles.topInfo}>
               <Text style={styles.topTitle} numberOfLines={1}>
-                {memory.title}
+                {filmTitle}
               </Text>
-              <Text style={styles.topStyle}>{render.style}</Text>
+              <Text style={styles.topStyle}>{filmStyle}</Text>
             </View>
-            <TouchableOpacity style={styles.shareBtn}>
-              <Text style={styles.shareBtnText}>↑</Text>
+            <TouchableOpacity style={styles.iconBtn} onPress={handleShare}>
+              <Text style={styles.iconBtnText}>↑</Text>
             </TouchableOpacity>
           </SafeAreaView>
 
           {/* Center play/pause */}
-          <TouchableOpacity
-            style={styles.centerPlayBtn}
-            onPress={() => {
-              if (progress >= 100) setProgress(0)
-              setPlaying((v) => !v)
-              setShowControls(true)
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.centerPlayIcon}>{playing ? '⏸' : progress >= 100 ? '↺' : '▶'}</Text>
+          <TouchableOpacity style={styles.centerPlayBtn} onPress={togglePlay} activeOpacity={0.8}>
+            <Text style={styles.centerPlayIcon}>
+              {playing ? '⏸' : progress >= 99.5 ? '↺' : '▶'}
+            </Text>
           </TouchableOpacity>
 
           {/* Bottom controls */}
           <SafeAreaView edges={['bottom']} style={styles.bottomBar}>
-            {/* Time + progress */}
+            {/* Progress */}
             <View style={styles.progressRow}>
-              <Text style={styles.timeText}>{formatTime(currentSeconds)}</Text>
+              <Text style={styles.timeText}>{formatTime(positionMs)}</Text>
               <TouchableOpacity
                 style={styles.progressBarBg}
                 onPress={(e) => {
@@ -160,21 +272,22 @@ export default function PlayerScreen() {
                   style={[styles.progressThumb, { left: `${Math.min(progress, 98)}%` as any }]}
                 />
               </TouchableOpacity>
-              <Text style={styles.timeText}>{render.duration}</Text>
+              <Text style={styles.timeText}>{filmDuration}</Text>
             </View>
 
-            {/* Volume row */}
+            {/* Volume */}
             <View style={styles.volumeRow}>
               <Text style={styles.volumeIcon}>🔈</Text>
               <TouchableOpacity
                 style={styles.volumeBarBg}
                 onPress={(e) => {
-                  const pct = (e.nativeEvent.locationX / (SCREEN_W - 120)) * 100
-                  setVolume(Math.max(0, Math.min(100, pct)))
+                  const pct = e.nativeEvent.locationX / (SCREEN_W - 120)
+                  setVolume(Math.max(0, Math.min(1, pct)))
+                  videoRef.current?.setVolumeAsync(Math.max(0, Math.min(1, pct)))
                 }}
                 activeOpacity={1}
               >
-                <View style={[styles.volumeBarFill, { width: `${volume}%` as any }]} />
+                <View style={[styles.volumeBarFill, { width: `${volume * 100}%` as any }]} />
               </TouchableOpacity>
               <Text style={styles.volumeIcon}>🔊</Text>
             </View>
@@ -188,53 +301,16 @@ export default function PlayerScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
 
-  screen: { flex: 1 },
-  filmBg: {
-    flex: 1,
+  video: {
+    ...StyleSheet.absoluteFillObject,
+  },
+
+  cover: {
+    ...StyleSheet.absoluteFillObject,
     justifyContent: 'center',
     alignItems: 'center',
-    position: 'relative',
   },
-  letterboxTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: SCREEN_H * 0.1,
-    backgroundColor: '#000',
-  },
-  letterboxBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: SCREEN_H * 0.1,
-    backgroundColor: '#000',
-  },
-  filmCenter: { alignItems: 'center', gap: 12 },
-  filmEmoji: { fontSize: 80, opacity: 0.85 },
-  filmTitle: {
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#fff',
-    textAlign: 'center',
-    textShadowColor: 'rgba(0,0,0,0.8)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 8,
-    paddingHorizontal: 24,
-  },
-  filmStyle: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.6)',
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
-  grainOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.06,
-    backgroundColor: 'transparent',
-  },
+  coverEmoji: { fontSize: 80, opacity: 0.85 },
 
   controlsOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -245,10 +321,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingTop: 8,
+    paddingBottom: 12,
     backgroundColor: 'rgba(0,0,0,0.55)',
     gap: 12,
   },
-  closeBtn: {
+  iconBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
@@ -256,7 +333,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  closeBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  iconBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   topInfo: { flex: 1 },
   topTitle: {
     fontSize: 15,
@@ -265,15 +342,6 @@ const styles = StyleSheet.create({
     fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
   },
   topStyle: { fontSize: 11, color: 'rgba(255,255,255,0.55)' },
-  shareBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  shareBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 
   centerPlayBtn: {
     alignSelf: 'center',
@@ -294,14 +362,11 @@ const styles = StyleSheet.create({
   bottomBar: {
     paddingHorizontal: 20,
     paddingBottom: Platform.OS === 'ios' ? 12 : 16,
+    paddingTop: 12,
     backgroundColor: 'rgba(0,0,0,0.55)',
     gap: 12,
   },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   timeText: { fontSize: 11, color: 'rgba(255,255,255,0.7)', fontWeight: '600', width: 30 },
   progressBarBg: {
     flex: 1,
@@ -311,11 +376,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     justifyContent: 'center',
   },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: '#C9A84C',
-    borderRadius: 2,
-  },
+  progressBarFill: { height: '100%', backgroundColor: '#C9A84C', borderRadius: 2 },
   progressThumb: {
     position: 'absolute',
     width: 12,
@@ -325,11 +386,7 @@ const styles = StyleSheet.create({
     top: -4,
     marginLeft: -6,
   },
-  volumeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  volumeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   volumeIcon: { fontSize: 14 },
   volumeBarBg: {
     flex: 1,

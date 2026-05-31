@@ -1,12 +1,24 @@
 /* eslint-disable */
-import { useEffect, useState } from 'react'
-import { Alert, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { router } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
-import { supabase } from '../../lib/supabase'
+import * as Haptics from 'expo-haptics'
+import { router } from 'expo-router'
+import { useEffect, useState } from 'react'
+import {
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import type { User } from '@supabase/supabase-js'
 import { MOCK_MEMORIES, MOCK_RENDERS } from '../../lib/mock-data'
+import { supabase } from '../../lib/supabase'
+import { useMemories, useRenders } from '../../lib/use-memories'
 
 const SETTINGS = [
   {
@@ -20,8 +32,21 @@ const SETTINGS = [
   { label: 'About', icon: 'information-circle-outline' as const, sub: 'Version 1.0.0' },
 ]
 
+const PRO_FEATURES = [
+  { icon: '🎬', text: 'Unlimited renders per month' },
+  { icon: '✨', text: 'Custom cinematic styles' },
+  { icon: '4K', text: '4K export quality' },
+  { icon: '🚫', text: 'No watermark' },
+  { icon: '⚡', text: 'Priority AI processing' },
+  { icon: '📅', text: '1-year render history' },
+]
+
 export default function ProfileScreen() {
   const [user, setUser] = useState<User | null>(null)
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+
+  const { memories } = useMemories()
+  const { renders } = useRenders()
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => setUser(user))
@@ -45,14 +70,19 @@ export default function ProfileScreen() {
     ])
   }
 
+  function handleUpgradePress() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    setShowUpgradeModal(true)
+  }
+
   const displayName = user?.user_metadata?.display_name || user?.user_metadata?.full_name || 'User'
   const email = user?.email || ''
   const initial = displayName.charAt(0).toUpperCase()
 
-  const renderedCount = MOCK_MEMORIES.filter((m) => m.renderStatus === 'done').length
-  const totalRuntime = MOCK_RENDERS.reduce((acc, r) => {
+  const renderedCount = renders.filter((r) => r).length
+  const totalRuntime = renders.reduce((acc, r) => {
     const [m] = r.duration.split(':').map(Number)
-    return acc + m
+    return acc + (m || 0)
   }, 0)
 
   return (
@@ -80,7 +110,7 @@ export default function ProfileScreen() {
         {/* Stats */}
         <View style={styles.statsRow}>
           {[
-            { label: 'Memories', value: String(MOCK_MEMORIES.length) },
+            { label: 'Memories', value: String(memories.length) },
             { label: 'Films Made', value: String(renderedCount) },
             { label: 'Minutes', value: String(totalRuntime) },
           ].map((s) => (
@@ -91,7 +121,7 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        {/* Upgrade */}
+        {/* Upgrade card */}
         <View style={styles.upgradeCard}>
           <View style={styles.upgradeTextBlock}>
             <Text style={styles.upgradeTitle}>Cinema Pro</Text>
@@ -99,7 +129,11 @@ export default function ProfileScreen() {
               Unlimited renders · Custom styles · 4K export · No watermark
             </Text>
           </View>
-          <TouchableOpacity style={styles.upgradeButton} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.upgradeButton}
+            onPress={handleUpgradePress}
+            activeOpacity={0.85}
+          >
             <Text style={styles.upgradeButtonText}>Upgrade →</Text>
           </TouchableOpacity>
         </View>
@@ -131,6 +165,73 @@ export default function ProfileScreen() {
 
         <Text style={styles.versionText}>Memory Cinema v1.0.0</Text>
       </ScrollView>
+
+      {/* ── Cinema Pro upgrade modal ────────────────────────────── */}
+      <Modal
+        visible={showUpgradeModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowUpgradeModal(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowUpgradeModal(false)}>
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            {/* Handle */}
+            <View style={styles.modalHandle} />
+
+            {/* Header */}
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Cinema Pro</Text>
+              <Text style={styles.modalSubtitle}>Coming Soon</Text>
+            </View>
+
+            {/* Feature list */}
+            <View style={styles.featureList}>
+              {PRO_FEATURES.map((f) => (
+                <View key={f.text} style={styles.featureRow}>
+                  <View style={styles.featureIconWrap}>
+                    <Text style={styles.featureIcon}>{f.icon}</Text>
+                  </View>
+                  <Text style={styles.featureText}>{f.text}</Text>
+                  <Ionicons name="checkmark-circle" size={18} color="#C9A84C" />
+                </View>
+              ))}
+            </View>
+
+            {/* Coming soon note */}
+            <View style={styles.comingSoonNote}>
+              <Text style={styles.comingSoonIcon}>🎞</Text>
+              <Text style={styles.comingSoonText}>
+                Cinema Pro is coming soon. Early access members will be notified first with a
+                special launch discount.
+              </Text>
+            </View>
+
+            {/* CTA */}
+            <TouchableOpacity
+              style={styles.notifyButton}
+              onPress={() => {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+                setShowUpgradeModal(false)
+                Alert.alert(
+                  "You're on the list! ✓",
+                  "We'll notify you when Cinema Pro launches with an exclusive early-bird offer.",
+                  [{ text: 'Perfect' }],
+                )
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.notifyButtonText}>Notify Me at Launch</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.modalDismiss}
+              onPress={() => setShowUpgradeModal(false)}
+            >
+              <Text style={styles.modalDismissText}>Maybe later</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   )
 }
@@ -268,4 +369,87 @@ const styles = StyleSheet.create({
   },
   signOutText: { fontSize: 14, color: '#E85454', fontWeight: '600' },
   versionText: { textAlign: 'center', fontSize: 11, color: '#333', marginBottom: 8 },
+
+  // ── Modal styles ──────────────────────────────────────────────
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#12121A',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+    paddingTop: 12,
+    paddingHorizontal: 24,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 28,
+    gap: 20,
+  },
+  modalHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  modalHeader: { alignItems: 'center', gap: 4 },
+  modalTitle: {
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#C9A84C',
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: '#888',
+    fontWeight: '500',
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  featureList: { gap: 12 },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  featureIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(201,168,76,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  featureIcon: { fontSize: 16 },
+  featureText: { flex: 1, fontSize: 14, color: '#E5E5E5', fontWeight: '500' },
+  comingSoonNote: {
+    flexDirection: 'row',
+    gap: 10,
+    backgroundColor: 'rgba(201,168,76,0.06)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(201,168,76,0.15)',
+    padding: 14,
+    alignItems: 'flex-start',
+  },
+  comingSoonIcon: { fontSize: 16, marginTop: 1 },
+  comingSoonText: { flex: 1, fontSize: 13, color: '#9A8860', lineHeight: 18 },
+  notifyButton: {
+    backgroundColor: '#C9A84C',
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    shadowColor: '#C9A84C',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  notifyButtonText: { color: '#0A0A0F', fontSize: 16, fontWeight: '700' },
+  modalDismiss: { alignItems: 'center', paddingVertical: 4 },
+  modalDismissText: { fontSize: 14, color: '#555' },
 })

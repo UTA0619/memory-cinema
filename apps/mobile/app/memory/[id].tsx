@@ -1,17 +1,241 @@
 /* eslint-disable */
+import * as Haptics from 'expo-haptics'
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { EMOTION_COLOR, EMOTION_LABELS, MOCK_MEMORIES, MOCK_RENDERS } from '../../lib/mock-data'
+import type { Memory, Render } from '../../lib/mock-data'
+import { supabase } from '../../lib/supabase'
 
 export default function MemoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
-  const [renderStarted, setRenderStarted] = useState(false)
-  const [renderProgress, setRenderProgress] = useState(0)
 
-  const memory = MOCK_MEMORIES.find((m) => m.id === id)
+  const [memory, setMemory] = useState<Memory | null>(null)
+  const [existingRender, setExistingRender] = useState<Render | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const [renderQueued, setRenderQueued] = useState(false)
+  const [renderProgress, setRenderProgress] = useState(0)
+  const [renderJobId, setRenderJobId] = useState<string | null>(null)
+
+  // ── Load memory + render ────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false
+
+    async function load() {
+      try {
+        // Try Supabase first
+        const { data: memRow, error } = await supabase
+          .from('memories')
+          .select('*')
+          .eq('id', id)
+          .single()
+
+        if (!error && memRow && !cancelled) {
+          setMemory({
+            id: memRow.id,
+            title: memRow.title,
+            description: memRow.description ?? '',
+            emotion: memRow.emotion,
+            coverEmoji: memRow.cover_emoji ?? '🎞',
+            coverColor: memRow.cover_color ?? '#1A1A2E',
+            createdAt: memRow.created_at,
+            hasRender: memRow.has_render ?? false,
+            renderStatus: memRow.render_status,
+            tags: memRow.tags ?? [],
+            aiSummary: memRow.ai_summary ?? undefined,
+            scenes: memRow.scenes ?? undefined,
+          })
+
+          // Fetch linked render
+          const { data: renderRow } = await supabase
+            .from('renders')
+            .select('*')
+            .eq('memory_id', id)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .single()
+
+          if (renderRow && !cancelled) {
+            setExistingRender({
+              id: renderRow.id,
+              memoryId: renderRow.memory_id,
+              memoryTitle: renderRow.memory_title ?? memRow.title,
+              style: renderRow.style ?? 'Cinematic Trailer',
+              duration: renderRow.duration ?? '1:30',
+              createdAt: renderRow.created_at,
+              thumbnailEmoji: renderRow.thumbnail_emoji ?? memRow.cover_emoji ?? '🎞',
+              thumbnailColor: renderRow.thumbnail_color ?? memRow.cover_color ?? '#1A1A2E',
+            })
+          }
+
+          setLoading(false)
+          return
+        }
+      } catch {
+        // fall through to mock
+      }
+
+      // Mock fallback
+      if (!cancelled) {
+        const mock = MOCK_MEMORIES.find((m) => m.id === id)
+        setMemory(mock ?? null)
+        const mockRender = mock ? MOCK_RENDERS.find((r) => r.memoryId === mock.id) : null
+        setExistingRender(mockRender ?? null)
+        setLoading(false)
+      }
+    }
+
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [id])
+
+  // ── Subscribe to render_jobs progress updates ───────────────────
+  useEffect(() => {
+    if (!renderJobId) return
+
+    const channel = supabase
+      .channel(`render-job-${renderJobId}`)
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'render_jobs', filter: `id=eq.${renderJobId}` },
+        (payload) => {
+          const row = payload.new as any
+          if (row.progress !== undefined) setRenderProgress(row.progress)
+          if (row.status === 'done') {
+            setRenderProgress(100)
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+            // Refresh render
+            supabase
+              .from('renders')
+              .select('*')
+              .eq('memory_id', id)
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .single()
+              .then(({ data }) => {
+                if (data) {
+                  setExistingRender({
+                    id: data.id,
+                    memoryId: data.memory_id,
+                    memoryTitle: data.memory_title ?? memory?.title ?? '',
+                    style: data.style ?? 'Cinematic Trailer',
+                    duration: data.duration ?? '1:30',
+                    createdAt: data.created_at,
+                    thumbnailEmoji: data.thumbnail_emoji ?? '🎬',
+                    thumbnailColor: data.thumbnail_color ?? '#111118',
+                  })
+                }
+              })
+          }
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [renderJobId])
+
+  // ── Queue a new render job ──────────────────────────────────────
+  async function handleCreateRender() {
+    if (!memory) return
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) {
+        Alert.alert('Not signed in', 'Please sign in to create renders.')
+        return
+      }
+
+      // Insert render_jobs row — backend worker picks this up
+      const { data: job, error } = await supabase
+        .from('render_jobs')
+        .insert({
+          memory_id: memory.id,
+          user_id: user.id,
+          style: 'Cinematic Trailer',
+          status: 'pending',
+          progress: 0,
+        })
+        .select()
+        .single()
+
+      if (error) {
+        // Table may not exist — run demo mode
+        if (
+          error.code === '42P01' ||
+          error.message.includes('relation') ||
+          error.message.includes('does not exist')
+        ) {
+          runDemoProgress()
+          return
+        }
+        throw error
+      }
+
+      setRenderQueued(true)
+      setRenderJobId(job.id)
+      setRenderProgress(0)
+
+      // Also update memory.has_render + render_status
+      await supabase
+        .from('memories')
+        .update({ has_render: true, render_status: 'pending' })
+        .eq('id', memory.id)
+    } catch (err: any) {
+      Alert.alert(
+        'Failed to start render',
+        err?.message ?? 'Something went wrong. Please try again.',
+        [{ text: 'OK' }],
+      )
+    }
+  }
+
+  // Demo progress for when DB tables don't exist yet
+  function runDemoProgress() {
+    setRenderQueued(true)
+    setRenderProgress(0)
+    let p = 0
+    const interval = setInterval(() => {
+      p += Math.random() * 6 + 3
+      if (p >= 100) {
+        p = 100
+        clearInterval(interval)
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      }
+      setRenderProgress(Math.min(Math.round(p), 100))
+    }, 300)
+  }
+
+  // ── Loading state ───────────────────────────────────────────────
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color="#C9A84C" />
+        </View>
+      </SafeAreaView>
+    )
+  }
+
   if (!memory) {
     return (
       <SafeAreaView style={styles.container}>
@@ -27,20 +251,6 @@ export default function MemoryDetailScreen() {
   }
 
   const emotionColor = EMOTION_COLOR[memory.emotion]
-  const existingRender = MOCK_RENDERS.find((r) => r.memoryId === memory.id)
-
-  function handleCreateRender() {
-    setRenderStarted(true)
-    let p = 0
-    const interval = setInterval(() => {
-      p += Math.random() * 8 + 4
-      if (p >= 100) {
-        p = 100
-        clearInterval(interval)
-      }
-      setRenderProgress(Math.min(p, 100))
-    }, 200)
-  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -63,7 +273,6 @@ export default function MemoryDetailScreen() {
 
         {/* Content */}
         <View style={styles.content}>
-          {/* Title + date */}
           <Text style={styles.title}>{memory.title}</Text>
           <Text style={styles.date}>
             {new Date(memory.createdAt).toLocaleDateString('en-US', {
@@ -73,7 +282,7 @@ export default function MemoryDetailScreen() {
               year: 'numeric',
             })}
           </Text>
-          <Text style={styles.description}>{memory.description}</Text>
+          {memory.description ? <Text style={styles.description}>{memory.description}</Text> : null}
 
           {/* Tags */}
           {memory.tags && memory.tags.length > 0 && (
@@ -145,7 +354,7 @@ export default function MemoryDetailScreen() {
                   </Text>
                 </View>
               </TouchableOpacity>
-            ) : renderStarted ? (
+            ) : renderQueued ? (
               <View style={styles.progressCard}>
                 <Text style={styles.progressTitle}>
                   {renderProgress < 100 ? '⏳ Rendering your film…' : '✅ Film ready!'}
@@ -154,6 +363,19 @@ export default function MemoryDetailScreen() {
                   <View style={[styles.progressBarFill, { width: `${renderProgress}%` as any }]} />
                 </View>
                 <Text style={styles.progressPct}>{Math.round(renderProgress)}%</Text>
+                {renderProgress === 100 && (
+                  <TouchableOpacity
+                    style={[styles.watchButton, { marginTop: 8 }]}
+                    onPress={() => router.back()}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.watchButtonEmoji}>▶</Text>
+                    <View>
+                      <Text style={styles.watchButtonTitle}>Watch Film</Text>
+                      <Text style={styles.watchButtonSub}>View in Renders tab</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
               </View>
             ) : (
               <View style={styles.renderCta}>
