@@ -255,7 +255,12 @@ export default function MemoryDetailScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* Close button */}
-      <TouchableOpacity style={styles.closeButton} onPress={() => router.back()}>
+      <TouchableOpacity
+        style={styles.closeButton}
+        onPress={() => router.back()}
+        accessibilityRole="button"
+        accessibilityLabel="Close memory detail"
+      >
         <Text style={styles.closeText}>✕</Text>
       </TouchableOpacity>
 
@@ -343,8 +348,14 @@ export default function MemoryDetailScreen() {
             {existingRender ? (
               <TouchableOpacity
                 style={styles.watchButton}
-                onPress={() => router.push(`/player/${existingRender.id}`)}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+                  router.push(`/player/${existingRender.id}`)
+                }}
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel={`Watch film: ${existingRender.style}, ${existingRender.duration}`}
+                accessibilityHint="Opens the video player"
               >
                 <Text style={styles.watchButtonEmoji}>▶</Text>
                 <View>
@@ -366,8 +377,13 @@ export default function MemoryDetailScreen() {
                 {renderProgress === 100 && (
                   <TouchableOpacity
                     style={[styles.watchButton, { marginTop: 8 }]}
-                    onPress={() => router.back()}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+                      router.back()
+                    }}
                     activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel="Watch your finished film in the Renders tab"
                   >
                     <Text style={styles.watchButtonEmoji}>▶</Text>
                     <View>
@@ -386,6 +402,9 @@ export default function MemoryDetailScreen() {
                   style={styles.createRenderButton}
                   onPress={handleCreateRender}
                   activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Create cinematic film from this memory"
+                  accessibilityHint="Starts AI rendering process"
                 >
                   <Text style={styles.createRenderText}>🎬 Create Film</Text>
                 </TouchableOpacity>

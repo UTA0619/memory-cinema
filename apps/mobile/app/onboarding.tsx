@@ -1,4 +1,5 @@
 /* eslint-disable */
+import * as Haptics from 'expo-haptics'
 import { useState, useRef } from 'react'
 import {
   Dimensions,
@@ -45,11 +46,13 @@ export default function OnboardingScreen() {
   const scrollX = useRef(new Animated.Value(0)).current
 
   async function finish() {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     await AsyncStorage.setItem('onboarding_done', '1')
     router.replace('/(auth)/login')
   }
 
   function next() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     if (index < SLIDES.length - 1) {
       flatListRef.current?.scrollToIndex({ index: index + 1, animated: true })
     } else {
@@ -101,12 +104,19 @@ export default function OnboardingScreen() {
       <View style={styles.btnRow}>
         {index < SLIDES.length - 1 ? (
           <>
-            <TouchableOpacity onPress={finish} style={styles.skipBtn}>
+            <TouchableOpacity
+              onPress={finish}
+              style={styles.skipBtn}
+              accessibilityRole="button"
+              accessibilityLabel="スキップしてログインへ"
+            >
               <Text style={styles.skipText}>スキップ</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={next}
               style={[styles.nextBtn, { backgroundColor: SLIDES[index].accent }]}
+              accessibilityRole="button"
+              accessibilityLabel={`次のページへ、${index + 2}/${SLIDES.length}`}
             >
               <Text style={styles.nextText}>次へ →</Text>
             </TouchableOpacity>
@@ -115,6 +125,8 @@ export default function OnboardingScreen() {
           <TouchableOpacity
             onPress={finish}
             style={[styles.startBtn, { backgroundColor: SLIDES[index].accent }]}
+            accessibilityRole="button"
+            accessibilityLabel="Memory Cinemaをはじめる"
           >
             <Text style={styles.startText}>はじめる</Text>
           </TouchableOpacity>

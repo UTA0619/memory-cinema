@@ -174,6 +174,8 @@ export default function CaptureScreen() {
         <TouchableOpacity
           onPress={() => (step > 1 ? setStep(step - 1) : router.back())}
           style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel={step > 1 ? 'Go back to previous step' : 'Close capture screen'}
         >
           <Text style={styles.backBtnText}>{step > 1 ? '←' : '✕'}</Text>
         </TouchableOpacity>
@@ -258,6 +260,9 @@ export default function CaptureScreen() {
                       styles.emotionCard,
                       selected && { borderColor: color, backgroundColor: color + '15' },
                     ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${EMOTION_LABELS[key]} ${emoji}`}
+                    accessibilityState={{ selected }}
                   >
                     <Text style={styles.emotionEmoji}>{emoji}</Text>
                     <Text style={[styles.emotionLabel, selected && { color }]}>
@@ -321,13 +326,20 @@ export default function CaptureScreen() {
                       <TouchableOpacity
                         style={styles.photoRemove}
                         onPress={() => setPhotos(photos.filter((_, j) => j !== i))}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove photo ${i + 1}`}
                       >
                         <Text style={styles.photoRemoveText}>✕</Text>
                       </TouchableOpacity>
                     </View>
                   ))}
                   {photos.length < 6 && (
-                    <TouchableOpacity style={styles.photoAddMore} onPress={handlePickPhotos}>
+                    <TouchableOpacity
+                      style={styles.photoAddMore}
+                      onPress={handlePickPhotos}
+                      accessibilityRole="button"
+                      accessibilityLabel="Add more photos"
+                    >
                       <Text style={styles.photoAddMoreText}>+</Text>
                     </TouchableOpacity>
                   )}
@@ -337,6 +349,9 @@ export default function CaptureScreen() {
                   style={styles.photoPlaceholder}
                   activeOpacity={0.7}
                   onPress={handlePickPhotos}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add photos from photo library"
+                  accessibilityHint="Opens your photo library, up to 6 photos"
                 >
                   <Text style={styles.photoIcon}>📷</Text>
                   <Text style={styles.photoLabel}>Add Photos from Library</Text>
@@ -351,7 +366,13 @@ export default function CaptureScreen() {
       {/* Bottom CTA */}
       <View style={styles.bottomCta}>
         {step < TOTAL_STEPS ? (
-          <TouchableOpacity style={styles.nextButton} onPress={handleNext} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.nextButton}
+            onPress={handleNext}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Continue to step ${step + 1} of ${TOTAL_STEPS}`}
+          >
             <Text style={styles.nextButtonText}>Continue →</Text>
           </TouchableOpacity>
         ) : (
@@ -360,6 +381,9 @@ export default function CaptureScreen() {
             onPress={handleSubmit}
             disabled={submitting}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={submitting ? 'Saving memory…' : 'Save memory'}
+            accessibilityState={{ disabled: submitting }}
           >
             {submitting ? (
               <ActivityIndicator color="#0A0A0F" />

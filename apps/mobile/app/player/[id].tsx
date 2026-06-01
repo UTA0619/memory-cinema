@@ -233,7 +233,12 @@ export default function PlayerScreen() {
         <View style={styles.controlsOverlay} pointerEvents="box-none">
           {/* Top bar */}
           <SafeAreaView edges={['top']} style={styles.topBar}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close player"
+            >
               <Text style={styles.iconBtnText}>✕</Text>
             </TouchableOpacity>
             <View style={styles.topInfo}>
@@ -242,13 +247,26 @@ export default function PlayerScreen() {
               </Text>
               <Text style={styles.topStyle}>{filmStyle}</Text>
             </View>
-            <TouchableOpacity style={styles.iconBtn} onPress={handleShare}>
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={handleShare}
+              accessibilityRole="button"
+              accessibilityLabel={`Share ${filmTitle}`}
+            >
               <Text style={styles.iconBtnText}>↑</Text>
             </TouchableOpacity>
           </SafeAreaView>
 
           {/* Center play/pause */}
-          <TouchableOpacity style={styles.centerPlayBtn} onPress={togglePlay} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.centerPlayBtn}
+            onPress={togglePlay}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={
+              playing ? 'Pause' : progress >= 99.5 ? 'Replay from beginning' : 'Play'
+            }
+          >
             <Text style={styles.centerPlayIcon}>
               {playing ? '⏸' : progress >= 99.5 ? '↺' : '▶'}
             </Text>
@@ -266,6 +284,9 @@ export default function PlayerScreen() {
                   handleSeek(pct)
                 }}
                 activeOpacity={1}
+                accessibilityRole="adjustable"
+                accessibilityLabel={`Playback position, ${formatTime(positionMs)} of ${filmDuration}`}
+                accessibilityHint="Tap to seek"
               >
                 <View style={[styles.progressBarFill, { width: `${progress}%` as any }]} />
                 <View
@@ -286,6 +307,9 @@ export default function PlayerScreen() {
                   videoRef.current?.setVolumeAsync(Math.max(0, Math.min(1, pct)))
                 }}
                 activeOpacity={1}
+                accessibilityRole="adjustable"
+                accessibilityLabel={`Volume, ${Math.round(volume * 100)} percent`}
+                accessibilityHint="Tap to adjust volume"
               >
                 <View style={[styles.volumeBarFill, { width: `${volume * 100}%` as any }]} />
               </TouchableOpacity>

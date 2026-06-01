@@ -5,6 +5,7 @@ import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import {
   Alert,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -16,9 +17,11 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import type { User } from '@supabase/supabase-js'
-import { MOCK_MEMORIES, MOCK_RENDERS } from '../../lib/mock-data'
 import { supabase } from '../../lib/supabase'
 import { useMemories, useRenders } from '../../lib/use-memories'
+
+const PRIVACY_URL = 'https://memorycinema.app/privacy'
+const TERMS_URL = 'https://memorycinema.app/terms'
 
 const SETTINGS = [
   {
@@ -89,12 +92,14 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Profile</Text>
+          <Text style={styles.headerTitle} accessibilityRole="header">
+            Profile
+          </Text>
           <Text style={styles.headerSubtitle}>Your account</Text>
         </View>
 
         {/* Avatar */}
-        <View style={styles.avatarSection}>
+        <View style={styles.avatarSection} accessibilityLabel={`${displayName}, ${email}`}>
           <View style={styles.avatarRing}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initial}</Text>
@@ -108,13 +113,17 @@ export default function ProfileScreen() {
         </View>
 
         {/* Stats */}
-        <View style={styles.statsRow}>
+        <View style={styles.statsRow} accessibilityLabel="Account statistics">
           {[
             { label: 'Memories', value: String(memories.length) },
             { label: 'Films Made', value: String(renderedCount) },
             { label: 'Minutes', value: String(totalRuntime) },
           ].map((s) => (
-            <View key={s.label} style={styles.statCard}>
+            <View
+              key={s.label}
+              style={styles.statCard}
+              accessibilityLabel={`${s.label}: ${s.value}`}
+            >
               <Text style={styles.statValue}>{s.value}</Text>
               <Text style={styles.statLabel}>{s.label}</Text>
             </View>
@@ -133,6 +142,9 @@ export default function ProfileScreen() {
             style={styles.upgradeButton}
             onPress={handleUpgradePress}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Upgrade to Cinema Pro"
+            accessibilityHint="Opens Cinema Pro feature details"
           >
             <Text style={styles.upgradeButtonText}>Upgrade →</Text>
           </TouchableOpacity>
@@ -146,6 +158,10 @@ export default function ProfileScreen() {
               key={item.label}
               style={[styles.settingRow, index < SETTINGS.length - 1 && styles.settingRowBorder]}
               activeOpacity={0.7}
+              onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              accessibilityHint={item.sub}
             >
               <Ionicons name={item.icon} size={20} color="#888" />
               <View style={styles.settingTextBlock}>
@@ -158,10 +174,41 @@ export default function ProfileScreen() {
         </View>
 
         {/* Sign Out */}
-        <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.signOutButton}
+          onPress={handleSignOut}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+        >
           <Ionicons name="log-out-outline" size={18} color="#E85454" style={{ marginRight: 8 }} />
           <Text style={styles.signOutText}>サインアウト</Text>
         </TouchableOpacity>
+
+        {/* Privacy & Terms links */}
+        <View style={styles.legalRow}>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+              Linking.openURL(PRIVACY_URL)
+            }}
+            accessibilityRole="link"
+            accessibilityLabel="Privacy Policy"
+          >
+            <Text style={styles.legalLink}>Privacy Policy</Text>
+          </TouchableOpacity>
+          <Text style={styles.legalDot}>·</Text>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+              Linking.openURL(TERMS_URL)
+            }}
+            accessibilityRole="link"
+            accessibilityLabel="Terms of Service"
+          >
+            <Text style={styles.legalLink}>Terms of Service</Text>
+          </TouchableOpacity>
+        </View>
 
         <Text style={styles.versionText}>Memory Cinema v1.0.0</Text>
       </ScrollView>
@@ -172,34 +219,41 @@ export default function ProfileScreen() {
         animationType="slide"
         transparent
         onRequestClose={() => setShowUpgradeModal(false)}
+        accessibilityViewIsModal
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setShowUpgradeModal(false)}>
           <Pressable style={styles.modalSheet} onPress={() => {}}>
             {/* Handle */}
-            <View style={styles.modalHandle} />
+            <View style={styles.modalHandle} accessibilityElementsHidden />
 
             {/* Header */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Cinema Pro</Text>
+              <Text style={styles.modalTitle} accessibilityRole="header">
+                Cinema Pro
+              </Text>
               <Text style={styles.modalSubtitle}>Coming Soon</Text>
             </View>
 
             {/* Feature list */}
-            <View style={styles.featureList}>
+            <View style={styles.featureList} accessibilityLabel="Cinema Pro features">
               {PRO_FEATURES.map((f) => (
-                <View key={f.text} style={styles.featureRow}>
-                  <View style={styles.featureIconWrap}>
+                <View key={f.text} style={styles.featureRow} accessibilityLabel={f.text}>
+                  <View style={styles.featureIconWrap} accessibilityElementsHidden>
                     <Text style={styles.featureIcon}>{f.icon}</Text>
                   </View>
                   <Text style={styles.featureText}>{f.text}</Text>
-                  <Ionicons name="checkmark-circle" size={18} color="#C9A84C" />
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={18}
+                    color="#C9A84C"
+                    accessibilityElementsHidden
+                  />
                 </View>
               ))}
             </View>
 
             {/* Coming soon note */}
             <View style={styles.comingSoonNote}>
-              <Text style={styles.comingSoonIcon}>🎞</Text>
               <Text style={styles.comingSoonText}>
                 Cinema Pro is coming soon. Early access members will be notified first with a
                 special launch discount.
@@ -219,13 +273,20 @@ export default function ProfileScreen() {
                 )
               }}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Notify me when Cinema Pro launches"
             >
               <Text style={styles.notifyButtonText}>Notify Me at Launch</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.modalDismiss}
-              onPress={() => setShowUpgradeModal(false)}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                setShowUpgradeModal(false)
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss Cinema Pro modal"
             >
               <Text style={styles.modalDismissText}>Maybe later</Text>
             </TouchableOpacity>
@@ -363,11 +424,20 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(232,84,84,0.3)',
     paddingVertical: 14,
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 16,
     flexDirection: 'row',
     justifyContent: 'center',
   },
   signOutText: { fontSize: 14, color: '#E85454', fontWeight: '600' },
+  legalRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  legalLink: { fontSize: 12, color: '#555', textDecorationLine: 'underline' },
+  legalDot: { fontSize: 12, color: '#333' },
   versionText: { textAlign: 'center', fontSize: 11, color: '#333', marginBottom: 8 },
 
   // ── Modal styles ──────────────────────────────────────────────
@@ -427,17 +497,13 @@ const styles = StyleSheet.create({
   featureIcon: { fontSize: 16 },
   featureText: { flex: 1, fontSize: 14, color: '#E5E5E5', fontWeight: '500' },
   comingSoonNote: {
-    flexDirection: 'row',
-    gap: 10,
     backgroundColor: 'rgba(201,168,76,0.06)',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(201,168,76,0.15)',
     padding: 14,
-    alignItems: 'flex-start',
   },
-  comingSoonIcon: { fontSize: 16, marginTop: 1 },
-  comingSoonText: { flex: 1, fontSize: 13, color: '#9A8860', lineHeight: 18 },
+  comingSoonText: { fontSize: 13, color: '#9A8860', lineHeight: 18 },
   notifyButton: {
     backgroundColor: '#C9A84C',
     borderRadius: 14,

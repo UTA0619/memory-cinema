@@ -1,4 +1,5 @@
 /* eslint-disable */
+import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import {
@@ -29,8 +30,20 @@ function MemoryCard({ memory, onPress }: { memory: Memory; onPress: () => void }
           ? '📋 Queued'
           : null
 
+  function handlePress() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    onPress()
+  }
+
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={styles.card}>
+    <TouchableOpacity
+      onPress={handlePress}
+      activeOpacity={0.85}
+      style={styles.card}
+      accessibilityRole="button"
+      accessibilityLabel={`${memory.title}, ${EMOTION_LABELS[memory.emotion]} memory${statusBadge ? `, ${statusBadge}` : ''}`}
+      accessibilityHint="Opens memory details"
+    >
       {/* Cover */}
       <View style={[styles.cardCover, { backgroundColor: memory.coverColor }]}>
         <Text style={styles.cardEmoji}>{memory.coverEmoji}</Text>
@@ -94,8 +107,13 @@ export default function MemoriesScreen() {
         </View>
         <TouchableOpacity
           style={styles.addButton}
-          onPress={() => router.push('/capture')}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+            router.push('/capture')
+          }}
           activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Add new memory"
         >
           <Text style={styles.addButtonText}>+ New</Text>
         </TouchableOpacity>
@@ -109,8 +127,14 @@ export default function MemoriesScreen() {
         style={styles.filtersScroll}
       >
         <Pressable
-          onPress={() => setActiveFilter('all')}
+          onPress={() => {
+            Haptics.selectionAsync()
+            setActiveFilter('all')
+          }}
           style={[styles.filterChip, activeFilter === 'all' && styles.filterChipActive]}
+          accessibilityRole="button"
+          accessibilityLabel={`Show all memories, ${memories.length} total`}
+          accessibilityState={{ selected: activeFilter === 'all' }}
         >
           <Text
             style={[styles.filterChipText, activeFilter === 'all' && styles.filterChipTextActive]}
@@ -121,12 +145,18 @@ export default function MemoriesScreen() {
         {EMOTIONS.map((e) => (
           <Pressable
             key={e}
-            onPress={() => setActiveFilter(e)}
+            onPress={() => {
+              Haptics.selectionAsync()
+              setActiveFilter(e)
+            }}
             style={[
               styles.filterChip,
               activeFilter === e && styles.filterChipActive,
               activeFilter === e && { borderColor: EMOTION_COLOR[e] },
             ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Filter by ${EMOTION_LABELS[e]}, ${countFor(e)} memories`}
+            accessibilityState={{ selected: activeFilter === e }}
           >
             <View
               style={[
@@ -170,8 +200,14 @@ export default function MemoriesScreen() {
       {/* FAB */}
       <TouchableOpacity
         style={styles.fab}
-        onPress={() => router.push('/capture')}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+          router.push('/capture')
+        }}
         activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Create new memory"
+        accessibilityHint="Opens the memory capture screen"
       >
         <Text style={styles.fabText}>+</Text>
       </TouchableOpacity>

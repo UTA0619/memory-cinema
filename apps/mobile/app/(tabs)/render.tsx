@@ -1,10 +1,22 @@
 /* eslint-disable */
+import * as Haptics from 'expo-haptics'
 import { useRouter } from 'expo-router'
-import { FlatList, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { FlatList, Platform, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import type { Render } from '../../lib/mock-data'
 import { useMemories, useRenders } from '../../lib/use-memories'
 
 const STYLES_LIST = ['Nostalgic Documentary', 'Cinematic Trailer', 'Epic Montage', 'Quiet Memoir']
+
+async function handleShare(render: Render) {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  try {
+    await Share.share({
+      message: `Watch "${render.memoryTitle}" on Memory Cinema`,
+      url: 'https://memorycinema.app',
+    })
+  } catch {}
+}
 
 export default function RenderScreen() {
   const router = useRouter()
@@ -22,19 +34,25 @@ export default function RenderScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Renders</Text>
+        <Text style={styles.headerTitle} accessibilityRole="header">
+          Renders
+        </Text>
         <Text style={styles.headerSubtitle}>Your cinematic films</Text>
       </View>
 
       {/* Stats row */}
-      <View style={styles.statsRow}>
+      <View style={styles.statsRow} accessibilityLabel="Render statistics">
         {[
           { label: 'Films', value: String(renders.length) },
           { label: 'Runtime', value: `${totalMin}m ${totalSec}s` },
           { label: 'Styles', value: String(new Set(renders.map((r) => r.style)).size) },
           { label: 'Memories', value: String(memories.filter((m) => m.hasRender).length) },
         ].map((stat) => (
-          <View key={stat.label} style={styles.statCard}>
+          <View
+            key={stat.label}
+            style={styles.statCard}
+            accessibilityLabel={`${stat.label}: ${stat.value}`}
+          >
             <Text style={styles.statValue}>{stat.value}</Text>
             <Text style={styles.statLabel}>{stat.label}</Text>
           </View>
@@ -48,8 +66,14 @@ export default function RenderScreen() {
         renderItem={({ item: render }) => (
           <TouchableOpacity
             style={styles.renderCard}
-            onPress={() => router.push(`/player/${render.id}`)}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+              router.push(`/player/${render.id}`)
+            }}
             activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Play ${render.memoryTitle}, ${render.style}, duration ${render.duration}`}
+            accessibilityHint="Opens video player"
           >
             {/* Thumbnail */}
             <View style={[styles.thumbnail, { backgroundColor: render.thumbnailColor }]}>
@@ -81,9 +105,19 @@ export default function RenderScreen() {
               </Text>
             </View>
 
-            {/* Share arrow */}
+            {/* Share button */}
             <View style={styles.renderActions}>
-              <TouchableOpacity style={styles.actionButton} activeOpacity={0.7}>
+              <TouchableOpacity
+                style={styles.actionButton}
+                activeOpacity={0.7}
+                onPress={(e) => {
+                  e.stopPropagation()
+                  handleShare(render)
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Share ${render.memoryTitle}`}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
                 <Text style={styles.actionIcon}>↑</Text>
               </TouchableOpacity>
             </View>
@@ -92,27 +126,41 @@ export default function RenderScreen() {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-        ListFooterComponent={
-          <View style={styles.createSection}>
-            <Text style={styles.createTitle}>Create a new film</Text>
-            <Text style={styles.createSubtitle}>
-              Choose a memory and render it into a cinematic experience
-            </Text>
-            <View style={styles.styleGrid}>
-              {STYLES_LIST.map((s) => (
-                <View key={s} style={styles.styleChip}>
-                  <Text style={styles.styleChipText}>{s}</Text>
-                </View>
-              ))}
-            </View>
-            <TouchableOpacity
-              style={styles.createButton}
-              onPress={() => router.push('/')}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.createButtonText}>Browse Memories →</Text>
-            </TouchableOpacity>
+        ListEmptyComponent={
+          <View style={styles.emptyState} accessibilityLabel="No renders yet">
+            <Text style={styles.emptyEmoji}>🎬</Text>
+            <Text style={styles.emptyTitle}>No films yet</Text>
+            <Text style={styles.emptyText}>Open a memory and render it into a cinematic film</Text>
           </View>
+        }
+        ListFooterComponent={
+          renders.length > 0 ? (
+            <View style={styles.createSection}>
+              <Text style={styles.createTitle}>Create a new film</Text>
+              <Text style={styles.createSubtitle}>
+                Choose a memory and render it into a cinematic experience
+              </Text>
+              <View style={styles.styleGrid}>
+                {STYLES_LIST.map((s) => (
+                  <View key={s} style={styles.styleChip}>
+                    <Text style={styles.styleChipText}>{s}</Text>
+                  </View>
+                ))}
+              </View>
+              <TouchableOpacity
+                style={styles.createButton}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+                  router.push('/')
+                }}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Browse memories to create a new film"
+              >
+                <Text style={styles.createButtonText}>Browse Memories →</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null
         }
       />
     </SafeAreaView>
@@ -211,14 +259,18 @@ const styles = StyleSheet.create({
   renderDate: { fontSize: 11, color: '#555' },
   renderActions: { justifyContent: 'center', paddingRight: 14 },
   actionButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.06)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   actionIcon: { color: '#888', fontSize: 14, fontWeight: '700' },
+  emptyState: { alignItems: 'center', paddingTop: 80, gap: 12 },
+  emptyEmoji: { fontSize: 48, opacity: 0.4 },
+  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#444' },
+  emptyText: { fontSize: 14, color: '#333', textAlign: 'center' },
   createSection: {
     marginTop: 32,
     backgroundColor: 'rgba(201,168,76,0.05)',
