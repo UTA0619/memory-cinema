@@ -51,6 +51,7 @@
         "backgroundColor": "#000000"
       },
       "package": "com.memorycinema.app",
+      "versionCode": 1,
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO",
