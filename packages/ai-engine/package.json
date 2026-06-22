@@ -16,10 +16,10 @@
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {
-    "typescript": "^5.6.3"
+    "typescript": "^6.0.3"
   },
   "dependencies": {
-    "openai": "^6.38.0",
-    "zod": "^3.23.8"
+    "openai": "^6.44.0",
+    "zod": "^4.4.3"
   }
 }
