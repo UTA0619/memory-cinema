@@ -33,7 +33,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: placeholder
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder
       - name: Compare bundle sizes
-        uses: preactjs/compressed-size-action@v2
+        uses: preactjs/compressed-size-action@v3
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           pattern: 'apps/web/.next/static/**/*.{js,css}'
